@@ -31,7 +31,7 @@ test('seeking forwards, backwards, before start and beyond end', () => {
   }
 })
 for (const [name, value] of [
-  ['unknown version', { ...fixture, version: 2 }],
+  ['unknown version', { ...fixture, version: 3 }],
   ['missing events', { version: 1 }],
   ['out of order sequence', { events: [{ ...fixture.events[0], sequence: 1 }], version: 1 }],
   ['invalid time', { events: [{ ...fixture.events[0], timestamp: -1 }], version: 1 }],
@@ -79,11 +79,17 @@ test('upload-only does not touch IndexedDB and retries exactly the same failed b
     storage: undefined,
   })
   await recorder.start({ endpoint: 'https://backend.test/session-replay?allowAnonymous=true', local: false, upload: true })
-  await recorder.record('frame', frame('upload'))
+  await recorder.record('frame', { ...frame('upload'), styles: ['body { color: green }'] })
   await expect(recorder.flush()).rejects.toThrow(/503/)
   expect(recorder.status().pending).toBe(1)
+  await recorder.record('frame', { ...frame('later'), styles: ['body { color: green }'] })
   await recorder.flush()
   expect(requests[1]).toEqual(requests[2])
+  expect(requests[1].body).toMatchObject({ events: [{ data: { styles: [0] }, styleDefinitions: ['body { color: green }'] }] })
+  expect(requests[3].body).toEqual({
+    events: [{ data: { ...frame('later'), styles: [0] }, sequence: 1, timestamp: 0, type: 'frame' }],
+    uploadToken: 'write-secret',
+  })
   expect(requests[1].url).toMatch(/remote\/events\?allowAnonymous=true$/)
   expect(recorder.status().pending).toBe(0)
 })
@@ -149,7 +155,7 @@ test('captures platform metadata at start and preserves it in storage, export an
   await recorder.flush()
   expect(recorder.export()).toMatchObject(expected)
   expect(saved[0]).toMatchObject(expected)
-  expect(requests[0]).toMatchObject({ ...expected, version: 1 })
+  expect(requests[0]).toMatchObject({ ...expected, version: 2 })
   expect(requests.slice(1)).toHaveLength(2)
   for (const request of requests.slice(1)) {
     expect(request).not.toHaveProperty('userAgent')
@@ -179,4 +185,132 @@ test.each([undefined, true, false])('applies the pointer recording option %s', a
   await recorder.start({ local: false, recordPointerMovement, upload: false })
   await recorder.record('pointermove', [12, 34])
   expect(recorder.export().events.map(({ data }) => data)).toEqual(recordPointerMovement === false ? [] : [[12, 34]])
+})
+
+test('pools exact styles from frames and nested renderer commands and preserves cascade order while seeking', async () => {
+  const red = '.Editor { color: red }'
+  const blue = '.Editor { color: blue }'
+  const green = '.Editor { color: green }'
+  const patch = 'green'
+  let now = 0
+  const recorder = createRecorder({ now: () => now })
+  await recorder.start({ local: false, upload: false })
+  const initial = { ...frame('initial'), commandReplay: true, styles: [red, red] }
+  const messages = [
+    { method: 'Css.addCssStyleSheet', params: [1, red] },
+    {
+      method: 'Viewlet.sendMultiple',
+      params: [
+        [
+          [
+            'Viewlet.executeCommands',
+            [
+              ['Viewlet.addCss', 2, blue],
+              ['Viewlet.setCss', 1, blue],
+            ],
+          ],
+        ],
+      ],
+    },
+    { id: 10, method: 'Viewlet.queueCommands', params: [1, [['Viewlet.setCss', 1, red]]] },
+    { id: 10, result: 22 },
+    { method: 'Viewlet.commitPending', params: [1, 22] },
+    { method: 'Viewlet.patchCss', params: [2, 17, 4, patch] },
+    { method: 'Css.removeCssStyleSheet', params: [1] },
+    { method: 'Viewlet.setCss', params: [2, red] },
+  ].map((message, index) => ({ connection: 1, direction: index === 3 ? 'from-renderer' : 'to-renderer', message, renderer: true }))
+  await recorder.record('frame', initial)
+  for (const data of messages) {
+    now += 100
+    await recorder.record('message', data)
+  }
+  const exported = recorder.export()
+  expect(exported.events.flatMap(({ styleDefinitions }) => styleDefinitions || [])).toEqual([red, blue, patch])
+  expect(exported.events[0].data).toMatchObject({ styles: [0, 0] })
+  expect(exported.events[2].data).toMatchObject({
+    message: {
+      params: [
+        [
+          [
+            'Viewlet.executeCommands',
+            [
+              ['Viewlet.addCss', 2, 1],
+              ['Viewlet.setCss', 1, 1],
+            ],
+          ],
+        ],
+      ],
+    },
+  })
+  expect(exported.events[3].data).toMatchObject({
+    message: { params: [1, [['Viewlet.setCss', 1, 0]]] },
+  })
+  expect(initial.styles).toEqual([red, red])
+  expect(messages[0].message.params).toEqual([1, red])
+
+  const json = JSON.stringify(exported)
+  const pooled = loadContent(JSON.parse(json))
+  const legacy = loadContent({
+    events: [
+      { data: initial, sequence: 0, timestamp: 0, type: 'frame' },
+      ...messages.map((data, index) => ({ data, sequence: index + 1, timestamp: (index + 1) * 100, type: 'message' })),
+    ],
+    version: 1,
+  })
+  for (const [time, styles] of [
+    [0, [red, red]],
+    [100, [red, red, red]],
+    [200, [red, red, blue, blue]],
+    [400, [red, red, blue, blue]],
+    [500, [red, red, red, blue]],
+    [600, [red, red, red, green]],
+    [700, [red, red, green]],
+    [800, [red, red, red]],
+    [200, [red, red, blue, blue]],
+    [0, [red, red]],
+    [700, [red, red, green]],
+  ] as const) {
+    expect(pooled.seek(time).frame.styles).toEqual(styles)
+    expect(legacy.seek(time)).toEqual(pooled.seek(time))
+  }
+  expect(pooled.preview(800)).toEqual(legacy.preview(800))
+  expect(pooled.preview(100)).toEqual(legacy.preview(100))
+})
+
+test('rejects a stylesheet reference whose definition has not arrived', () => {
+  const first = { data: { ...frame('first'), styles: [0] }, sequence: 0, timestamp: 0, type: 'frame' }
+  const second = { ...first, sequence: 1, styleDefinitions: ['body {}'] }
+  expect(() => loadContent({ events: [first, second], version: 2 })).toThrow('Unknown replay stylesheet reference')
+})
+
+test('a rejected event does not publish its definitions or consume stylesheet IDs', async () => {
+  const recorder = createRecorder({ now: () => 0 })
+  await recorder.start({ local: false, upload: false })
+  const oversized = { ...frame('x'.repeat(750_000)), styles: ['body {}'] }
+  await expect(recorder.record('frame', oversized)).rejects.toThrow(/limit/)
+  await recorder.record('frame', { ...frame('small'), styles: ['body {}'] })
+  expect(recorder.export().events).toEqual([
+    { data: { ...frame('small'), styles: [0] }, sequence: 0, styleDefinitions: ['body {}'], timestamp: 0, type: 'frame' },
+  ])
+})
+
+test('failed local writes leave a playable prefix even when subsequent events reference the missing definition', async () => {
+  const saved: unknown[] = []
+  const recorder = createRecorder({
+    now: () => 0,
+    storage: {
+      save: async (_session, events): Promise<void> => {
+        if (events[0]?.sequence === 1) throw new Error('Disk full')
+        saved.push(...events)
+      },
+    },
+  })
+  await recorder.start({ local: true, upload: false })
+  await recorder.record('frame', frame('first'))
+  const failed = recorder.record('frame', { ...frame('second'), styles: ['body {}'] })
+  const after = recorder.record('frame', { ...frame('third'), styles: ['body {}'] })
+  await expect(failed).rejects.toThrow('Disk full')
+  await expect(after).rejects.toThrow('Disk full')
+  expect(saved).toEqual([{ data: frame('first'), sequence: 0, timestamp: 0, type: 'frame' }])
+  expect(loadContent(recorder.export()).seek(0).frame.styles).toEqual(['body {}'])
 })

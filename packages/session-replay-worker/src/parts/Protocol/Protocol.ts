@@ -1,17 +1,25 @@
 import type { ProxyMessage } from '../Proxy/Proxy.ts'
-import type { Frame, ReplayEvent, Session, SeekResult } from '../Types/Types.ts'
+import type { Frame, ReplayEvent, Session, SessionMetadata, SeekResult } from '../Types/Types.ts'
 import { getActivity } from '../Activity/Activity.ts'
 import { getPlaybackStart } from '../GetPlaybackStart/GetPlaybackStart.ts'
+import { mapMessageStyles } from '../ReplayStylesheets/ReplayStylesheets.ts'
 import { createVisualState } from '../VisualState/VisualState.ts'
 
-export const version = 1
+export const version = 2
 export const maxEventBytes = 750_000
 export const maxSessionBytes = 64 * 1024 * 1024
 export const bytes = (value: unknown): number => new TextEncoder().encode(JSON.stringify(value)).byteLength
 
-export const validateSession = (value: unknown): Session => {
+type PlaybackSession = SessionMetadata & { events: ReplayEvent[] }
+
+export const validateSession = (value: unknown): PlaybackSession => {
   const session = value as Session | undefined
-  if (session?.version !== version || !Array.isArray(session.events) || session.events.length > 200_000 || bytes(session) > maxSessionBytes) {
+  if (
+    (session?.version !== version && session?.version !== 1) ||
+    !Array.isArray(session.events) ||
+    session.events.length > 200_000 ||
+    bytes(session) > maxSessionBytes
+  ) {
     throw new Error('Unsupported or oversized session replay')
   }
   let time = 0
@@ -34,7 +42,32 @@ export const validateSession = (value: unknown): Session => {
     if (bytes(event) > maxEventBytes) throw new Error('Session replay event is too large')
     time = event.timestamp
   }
-  return session
+  if (session.version === 1) return session as PlaybackSession
+
+  const styles: string[] = []
+  const resolve = (id: unknown): string => {
+    if (typeof id !== 'number' || !Number.isSafeInteger(id) || id < 0 || id >= styles.length) {
+      throw new Error('Unknown replay stylesheet reference')
+    }
+    return styles[id]
+  }
+  const events = session.events.map(({ styleDefinitions, ...event }): ReplayEvent => {
+    if (styleDefinitions !== undefined) {
+      if (!Array.isArray(styleDefinitions) || styleDefinitions.some((text) => typeof text !== 'string')) {
+        throw new Error('Invalid replay stylesheet definitions')
+      }
+      for (const text of styleDefinitions) styles.push(text)
+    }
+    if (event.type === 'frame') {
+      if (!Array.isArray(event.data?.styles)) throw new Error('Invalid replay frame styles')
+      return { ...event, data: { ...event.data, styles: event.data.styles.map(resolve) } }
+    }
+    if (event.type === 'message') {
+      return { ...event, data: mapMessageStyles(event.data, resolve) }
+    }
+    return event
+  })
+  return { ...session, events }
 }
 
 const findEvent = <Event extends ReplayEvent>(events: readonly Event[], timestamp: number): Event | undefined => {
@@ -50,7 +83,7 @@ const findEvent = <Event extends ReplayEvent>(events: readonly Event[], timestam
 
 // Each cursor owns its command state while sharing the validated recording.
 const createSeek = (
-  session: Session,
+  session: PlaybackSession,
   frames: Extract<ReplayEvent, { type: 'frame' }>[],
   pointers: Extract<ReplayEvent, { type: 'pointermove' }>[],
   duration: number,

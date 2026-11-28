@@ -29,6 +29,35 @@ test('opens an exported recording from the GitHub Pages subdirectory', async ({ 
   expect(workers).toEqual(['http://127.0.0.1:4317/session-replay-worker/dist/sessionReplayWorkerMain.js'])
 })
 
+test('opens a pooled recording file with its stylesheet definitions', async ({ page }) => {
+  await page.goto('/session-replay-worker/replay/')
+  await page.getByLabel('Open session recording').setInputFiles({
+    buffer: Buffer.from(
+      JSON.stringify({
+        events: [
+          {
+            data: {
+              dom: { attrs: { class: 'Editor' }, children: [{ text: 'Recorded editor' }], tag: 'main' },
+              styles: [0],
+              viewport: [800, 600],
+            },
+            sequence: 0,
+            styleDefinitions: ['.Editor { color: rgb(0, 128, 0) }'],
+            timestamp: 0,
+            type: 'frame',
+          },
+        ],
+        version: 2,
+      }),
+    ),
+    mimeType: 'application/json',
+    name: 'pooled-session.json',
+  })
+  const editor = page.locator('.SessionReplaySurface .Editor')
+  await expect(editor).toHaveText('Recorded editor')
+  await expect(editor).toHaveCSS('color', 'rgb(0, 128, 0)')
+})
+
 test('reports malformed JSON and allows another file to be selected', async ({ page }) => {
   await page.goto('/session-replay-worker/replay/')
   await page.getByLabel('Open session recording').setInputFiles({

@@ -13,17 +13,17 @@ export interface ReplayNode {
 
 export type PointerPosition = [x: number, y: number]
 
-export interface Frame {
+export interface Frame<Style = string> {
   commandReplay?: boolean
   documentElement?: { className: string; style: string }
   dom: ReplayNode
   pointer?: PointerPosition
-  styles: string[]
+  styles: Style[]
   viewport: [number, number]
 }
 
-export type ReplayEvent = { sequence: number; timestamp: number } & (
-  { type: 'frame'; data: Frame } | { type: 'message'; data: unknown } | { type: 'pointermove'; data: PointerPosition }
+export type ReplayEvent<Style = string> = { sequence: number; timestamp: number } & (
+  { type: 'frame'; data: Frame<Style> } | { type: 'message'; data: unknown } | { type: 'pointermove'; data: PointerPosition }
 )
 
 export interface SessionMetadata {
@@ -34,8 +34,11 @@ export interface SessionMetadata {
   version: number
 }
 
+// Each version 2 event contributes definitions before resolving its references.
+export type StoredReplayEvent = ReplayEvent<string | number> & { styleDefinitions?: string[] }
+
 export interface Session extends SessionMetadata {
-  events: ReplayEvent[]
+  events: StoredReplayEvent[]
 }
 
 export interface RecordingOptions {
