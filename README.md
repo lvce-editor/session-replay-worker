@@ -30,7 +30,9 @@ The legacy `load`, `seek`, and `preview` worker APIs remain available for existi
 
 ## Format and rendering
 
-A version 1 session has `id`, `createdAt`, and `events`. Each event has a contiguous zero-based `sequence`, monotonic relative `timestamp` in milliseconds, `type` (`message` or `frame`), and `data`.
+A session has `id`, `createdAt`, `version`, and `events`. Each event has a contiguous zero-based `sequence`, monotonic relative `timestamp` in milliseconds, `type` (`message`, `frame`, or `pointermove`), and `data`.
+
+Version 2 stores each distinct stylesheet text once. Each event's optional `styleDefinitions` array extends the recording's zero-based stylesheet table before resolving references in that event. Frame styles and renderer CSS command text use these IDs. The original event and stylesheet order is retained, including duplicates in the cascade. Local and downloaded recordings contain all definitions for offline playback. The player also reads version 1 recordings, which store texts inline.
 
 Command recording takes one initial frame for the page shell, readable styles and viewport. That frame has `commandReplay: true`. The replay worker then proxies the renderer connection in both directions, recursively wrapping transferred message ports. Requests, notifications, responses, errors, buffers, streams and ports retain their transport semantics. Recording and serialization happen inside the worker. There is no MutationObserver or periodic DOM/CSS snapshot on this path. Recording failures stop capture without stopping forwarding.
 
