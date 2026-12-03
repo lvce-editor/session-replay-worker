@@ -1,6 +1,8 @@
 import type { ReplayEvent, Session, SessionMetadata } from '../Types/Types.ts'
 
 export interface ReplayStorage {
+  /** Adds events to an existing session in one transaction without rewriting its metadata. */
+  append(sessionId: string, events: readonly ReplayEvent[]): Promise<void>
   close(): void
   read(id: string): Promise<Session>
   save(session: SessionMetadata, events: ReplayEvent[]): Promise<void>
@@ -29,6 +31,11 @@ export const createStorage = async (): Promise<ReplayStorage> => {
       tx.onerror = tx.onabort = (): void => reject(tx.error || new Error('Replay storage transaction aborted'))
     })
   return {
+    append: (sessionId, events) =>
+      transaction(['events'], (tx) => {
+        const store = tx.objectStore('events')
+        for (const event of events) store.put({ ...event, sessionId })
+      }),
     close: () => db.close(),
     read: (id) =>
       new Promise<Session>((resolve, reject) => {

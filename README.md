@@ -30,7 +30,7 @@ The legacy `load`, `seek`, and `preview` worker APIs remain available for existi
 
 ## Format and rendering
 
-A version 1 session has `id`, `createdAt`, and `events`. Each event has a contiguous zero-based `sequence`, monotonic relative `timestamp` in milliseconds, `type` (`message` or `frame`), and `data`.
+A version 1 session has `id`, `createdAt`, and `events`. Each event has a contiguous zero-based `sequence`, monotonic relative `timestamp` in milliseconds, `type` (`message` or `frame`), and `data`. New recordings round timestamps to 0.1 ms; sessions with unrounded timestamps still load.
 
 Command recording takes one initial frame for the page shell, readable styles and viewport. That frame has `commandReplay: true`. The replay worker then proxies the renderer connection in both directions, recursively wrapping transferred message ports. Requests, notifications, responses, errors, buffers, streams and ports retain their transport semantics. Recording and serialization happen inside the worker. There is no MutationObserver or periodic DOM/CSS snapshot on this path. Recording failures stop capture without stopping forwarding.
 
@@ -38,7 +38,7 @@ Visual playback interprets an allowlist of virtual DOM, tree patch, component-re
 
 Canvas/terminal content, embedded webviews, legacy view-specific renderer methods, browser-only state changes that generate no DOM command, external resources, shadow DOM and CSS animation timing are not reproduced. Recorded elements are inert; scripts and unapproved resource URLs are filtered. Password values and explicitly masked virtual DOM text are redacted before storage; later value/text patches for a view containing masked content are also redacted conservatively. Diagnostics can still contain visible code and other application data.
 
-The in-memory session limit is 64 MiB, with 750 KB per event and batches below the backend's 1 MB body limit. Local events commit to IndexedDB in order. Uploads flush every two seconds, retry the same batch after failure, and use server deduplication. Failed pending uploads survive while the recording worker is alive; automatic retry after closing the tab is not supported. Local recordings remain exportable. Local storage follows browser quota/eviction policies; there is no automatic local retention cleanup yet.
+The in-memory session limit is 64 MiB, with 750 KB per event. Local events are buffered and commit to IndexedDB in order, one transaction per batch: a batch is written 100 ms after its first event, or immediately at 100 events or 1 MB. The session metadata is written once at start. Flushing, stopping, exporting and reading a local session from the recording worker wait for buffered local writes. Uploads flush every two seconds, retry the same batch after failure, and use server deduplication. Upload request bodies are gzip-compressed (`Content-Encoding: gzip`) when `CompressionStream` is available, and sent as plain JSON otherwise. Upload batches hold at most 250 events and 800 KB of uncompressed JSON, below the backend's 1 MB limit on the decompressed body. Failed pending uploads survive while the recording worker is alive; automatic retry after closing the tab is not supported. Local recordings remain exportable. Local storage follows browser quota/eviction policies; there is no automatic local retention cleanup yet.
 
 ## GitHub Pages
 
