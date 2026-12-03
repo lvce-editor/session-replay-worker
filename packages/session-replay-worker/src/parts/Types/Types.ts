@@ -97,10 +97,14 @@ export interface ReplayClient {
 }
 
 export interface PlayerOptions {
-  /** Same-origin directory containing trusted icons, fonts, file-icons and extension images. */
+  /**
+  Same-origin directory containing trusted icons, fonts, file-icons and extension images.
+  */
   assetBaseUrl?: string | URL
   source: ReplaySource
-  /** Enable timeline hover previews; otherwise use the saved player setting (default true). */
+  /**
+  Enable timeline hover previews; otherwise use the saved player setting (default true).
+  */
   timelinePreviewEnabled?: boolean
   workerUrl: string | URL
 }

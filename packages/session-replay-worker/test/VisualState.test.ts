@@ -5,11 +5,11 @@ import type { Frame, ReplayEvent } from '../src/parts/Types/Types.ts'
 import { loadContent } from '../src/parts/Protocol/Protocol.ts'
 
 const initial: Frame = { commandReplay: true, dom: { children: [], tag: 'body' }, styles: [], viewport: [800, 600] }
-const dom = (text: string): any[] => [
+const dom = (text: string): unknown[] => [
   { childCount: 1, className: 'Editor', type: V.Div },
   { text, type: V.Text },
 ]
-const message = (method: string, ...params: any[]): RpcMessage => ({ method, params })
+const message = (method: string, ...params: unknown[]): RpcMessage => ({ method, params })
 const session = (messages: (RpcMessage | ProxyMessage)[]): { version: number; events: ReplayEvent[] } => ({
   events: [
     { data: initial, sequence: 0, timestamp: 0, type: 'frame' },

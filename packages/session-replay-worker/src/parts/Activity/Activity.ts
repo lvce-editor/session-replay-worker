@@ -9,7 +9,7 @@ export const getActivity = (events: readonly ReplayEvent[], duration: number, st
   let initialFrame = true
   for (const event of events) {
     if (event.type === 'pointermove') continue
-    if (event.type === 'frame' && initialFrame) {
+    if (initialFrame && event.type === 'frame') {
       initialFrame = false
       continue
     }

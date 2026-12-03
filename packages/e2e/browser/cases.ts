@@ -287,7 +287,7 @@ export const cases: { name: string; run: () => Promise<void> }[] = [
       await client.invoke('start', { local: false, upload: false }, initial)
       const root = new MessageChannel()
       const rendererPort = await client.invokeAndTransfer('proxy', root.port2)
-      const receive = (port: MessagePort): Promise<any> =>
+      const receive = (port: MessagePort): Promise<{ method?: string; params?: readonly unknown[] }> =>
         new Promise((resolve) => {
           port.onmessage = ({ data }): void => resolve(data)
           port.start()
@@ -313,7 +313,8 @@ export const cases: { name: string; run: () => Promise<void> }[] = [
       response = receive(rendererPort)
       root.port1.postMessage({ method: 'HandleMessagePort.handleMessagePort', params: [child.port2, 'Editor'] }, [child.port2])
       const connection = await response
-      const directPort = connection.params[0]
+      const directPort = connection.params?.[0]
+      if (!(directPort instanceof MessagePort)) throw new TypeError('Expected the proxy to forward the direct MessagePort')
       response = receive(directPort)
       child.port1.postMessage({
         id: 7,

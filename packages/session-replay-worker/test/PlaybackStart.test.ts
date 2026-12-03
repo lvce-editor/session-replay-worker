@@ -4,7 +4,7 @@ import type { Frame, ReplayEvent } from '../src/parts/Types/Types.ts'
 import { loadContent } from '../src/parts/Protocol/Protocol.ts'
 
 const initial: Frame = { commandReplay: true, dom: { children: [], tag: 'body' }, styles: [], viewport: [800, 600] }
-const message = (sequence: number, timestamp: number, method: string, ...params: any[]): ReplayEvent => ({
+const message = (sequence: number, timestamp: number, method: string, ...params: unknown[]): ReplayEvent => ({
   data: { connection: 1, direction: 'to-renderer', message: { method, params }, renderer: true },
   sequence,
   timestamp,

@@ -30,7 +30,8 @@ for (const prefix of ['/static/old/extensions/', 'file:///opt/lvce/static/old/ex
     const replay = page.locator('.SessionReplaySurface')
     for (const position of ['0', '1000', '0']) {
       await page.getByRole('slider').fill(position)
-      await expect(replay.locator('.MaskIconCustomViewChat')).toHaveCSS(
+      const maskIconCustomViewChat = replay.locator('.MaskIconCustomViewChat')
+      await expect(maskIconCustomViewChat).toHaveCSS(
         'mask-image',
         'url("http://127.0.0.1:4317/replay-assets/extensions/builtin.chat-view-2/chat.svg")',
       )
@@ -72,8 +73,10 @@ for (const prefix of ['/icons/', '/static/0123456789abcdef/icons/', 'file:///opt
     for (const position of ['0', '1000', '0']) {
       await page.getByRole('slider').fill(position)
       await expect.poll(() => replay.locator('.TitleBarIconIcon').evaluate((node: HTMLImageElement) => node.naturalWidth)).toBe(16)
-      await expect(replay.locator('.ActivityBarIcon')).toHaveCSS('mask-image', 'url("http://127.0.0.1:4317/replay-assets/icons/files.svg")')
-      await expect(replay.locator('.StatusBarIcon')).toHaveCSS('mask-image', 'url("http://127.0.0.1:4317/replay-assets/icons/source-control.svg")')
+      const activityBarIcon = replay.locator('.ActivityBarIcon')
+      await expect(activityBarIcon).toHaveCSS('mask-image', 'url("http://127.0.0.1:4317/replay-assets/icons/files.svg")')
+      const statusBarIcon = replay.locator('.StatusBarIcon')
+      await expect(statusBarIcon).toHaveCSS('mask-image', 'url("http://127.0.0.1:4317/replay-assets/icons/source-control.svg")')
     }
     await expect
       .poll(() => loaded.filter((url, index) => loaded.indexOf(url) === index).toSorted((a, b) => a.localeCompare(b)))
@@ -103,7 +106,8 @@ test('configured replay assets do not allow unrelated recorded network requests'
     })
   })
   await page.getByRole('slider').fill('0')
-  await expect(page.locator('.SessionReplaySurface').locator('img')).not.toHaveAttribute('src')
+  const targetLocator = page.locator('.SessionReplaySurface').locator('img')
+  await expect(targetLocator).not.toHaveAttribute('src')
   expect(requests).toEqual([])
 })
 
