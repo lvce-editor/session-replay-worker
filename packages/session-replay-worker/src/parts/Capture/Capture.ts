@@ -1,4 +1,4 @@
-import type { Frame, ReplayNode } from '../Types/Types.ts'
+import type { Frame, PointerPosition, ReplayNode } from '../Types/Types.ts'
 
 const omitted = ['SCRIPT', 'STYLE', 'LINK', 'META', 'BASE', 'NOSCRIPT']
 const unsupported = ['IFRAME', 'WEBVIEW', 'CANVAS', 'OBJECT', 'EMBED', 'VIDEO', 'AUDIO']
@@ -11,13 +11,17 @@ export const capture = (document: Document): Frame => {
     if (original.nodeType === 3) return { text: original.textContent }
     if (original.nodeType !== 1) return undefined
     const node = original as Element
-    if (omitted.includes(node.tagName)) return undefined
     // Attributes also work on XML elements without a dataset property.
-    if (node.hasAttribute('data-session-replay-ignore')) return undefined
-    if (unsupported.includes(node.tagName) || node.matches('.Terminal, .TerminalView, .xterm, [data-session-replay-placeholder]')) {
+    if (omitted.includes(node.tagName) || node.hasAttribute('data-session-replay-ignore')) return undefined
+    const terminal = node.matches('.Terminal, .TerminalView, .XtermTerminal, .xterm')
+    if (terminal || unsupported.includes(node.tagName) || node.hasAttribute('data-session-replay-placeholder')) {
       const { height, width } = node.getBoundingClientRect()
       return {
-        attrs: { class: 'SessionReplayPlaceholder', style: `background:#808080;color:white;width:${width}px;height:${height}px;overflow:hidden` },
+        attrs: {
+          class: 'SessionReplayPlaceholder',
+          ...(terminal && { 'data-session-replay-terminal': '' }),
+          style: `background:#808080;color:white;width:${width}px;height:${height}px;overflow:hidden`,
+        },
         children: [{ text: 'Content unavailable in replay' }],
         tag: 'div',
       }
@@ -107,6 +111,50 @@ export const observe = (
     for (const type of ['input', 'change', 'scroll']) document.removeEventListener(type, mark, true)
     document.defaultView!.removeEventListener('resize', mark)
   }
+}
+
+// Coalesce high-frequency browser events and keep at most one write in flight.
+export const observePointer = (
+  document: Document,
+  record: (position: PointerPosition) => Promise<void>,
+  onError: (error: unknown) => void,
+): (() => void) => {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let latest: PointerPosition | undefined
+  let stopped = false
+  const stop = (): void => {
+    stopped = true
+    clearTimeout(timer)
+    document.removeEventListener('pointermove', move, true)
+  }
+  const flush = async (): Promise<void> => {
+    const position = latest!
+    latest = undefined
+    try {
+      await record(position)
+    } catch (error) {
+      if (stopped) return
+      stop()
+      onError(error)
+      return
+    }
+    timer = undefined
+    schedule()
+  }
+  const schedule = (): void => {
+    if (!stopped && latest && timer === undefined) {
+      timer = setTimeout(() => {
+        void flush()
+      }, 50)
+    }
+  }
+  const move = (event: PointerEvent): void => {
+    if (!event.isTrusted || !event.isPrimary) return
+    latest = [Math.round(event.clientX), Math.round(event.clientY)]
+    schedule()
+  }
+  document.addEventListener('pointermove', move, { capture: true, passive: true })
+  return stop
 }
 
 export const serializeMessage = (message: unknown): unknown => {

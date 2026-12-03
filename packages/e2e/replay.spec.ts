@@ -25,9 +25,61 @@ test('replays the assembled explorer and editor DOM using only the replay worker
     workers.push(worker.url())
   })
   const replay = await roundTrip(page)
-  await expect(replay.locator('.Explorer')).toContainText('hello.js')
-  await expect(replay.locator('.Editor')).toContainText('const answer = 42')
+  const explorer2 = replay.locator('.Explorer')
+  await expect(explorer2).toContainText('hello.js')
+  const editor2 = replay.locator('.Editor')
+  await expect(editor2).toContainText('const answer = 42')
   expect(workers.every((url) => url.endsWith('/dist/sessionReplayWorkerMain.js'))).toBe(true)
+})
+
+test('shows the terminal message when a recorded terminal pane is open', async ({ page }) => {
+  await page.evaluate(async () => {
+    const commands = [
+      ['Viewlet.createFunctionalRoot', 'Terminals', 1, true],
+      ['Viewlet.setDom2', 1, [{ className: 'Terminals', type: 4 }]],
+      ['Viewlet.appendToBody', 1],
+      ['Viewlet.create', 'Terminal2', 2],
+      ['Viewlet.setBounds', 2, 0, 0, 400, 160],
+      ['Viewlet.append', 1, 2],
+      ['Viewlet.dispose', 2],
+    ]
+    await window.api.mountPlayer(document.body, {
+      source: {
+        session: {
+          events: [
+            {
+              data: { commandReplay: true, dom: { children: [], tag: 'body' }, styles: [], viewport: [800, 600] },
+              sequence: 0,
+              timestamp: 0,
+              type: 'frame',
+            },
+            ...commands.map(([method, ...params], index) => ({
+              data: { connection: 1, direction: 'to-renderer', message: { method, params }, renderer: true },
+              sequence: index + 1,
+              timestamp: [0, 0, 0, 1000, 1000, 1000, 2000][index],
+              type: 'message',
+            })),
+          ],
+          version: 1,
+        },
+      },
+      workerUrl: '/dist/sessionReplayWorkerMain.js',
+    })
+  })
+  const panel = page.locator('.SessionReplaySurface .Terminals')
+  const message = panel.getByText("Terminal data can't be replayed", { exact: true })
+  const slider = page.getByRole('slider', { name: 'Session replay position' })
+  await expect(panel).toBeAttached()
+  await expect(message).toHaveCount(0)
+  await slider.evaluate((input: HTMLInputElement) => {
+    input.value = '1000'
+    input.dispatchEvent(new Event('input'))
+  })
+  await expect(message).toBeVisible()
+  const xtermTerminal = panel.locator('.XtermTerminal')
+  await expect(xtermTerminal).toHaveCSS('height', '160px')
+  await slider.press('End')
+  await expect(message).toHaveCount(0)
 })
 
 test('playback and seeking continue through virtual DOM updates with missing children', async ({ page }) => {
@@ -154,25 +206,33 @@ test('starts at the first complete editor paint and returns to it when seeking o
     })
   })
   const surface = page.locator('.SessionReplaySurface')
-  await expect(surface.locator('.Editor')).toHaveText('first complete editor paint')
-  await expect(surface.locator('.Explorer')).toHaveText('hello.js')
-  await expect(surface.locator('#Workbench')).toHaveCSS('background-color', 'rgb(32, 55, 71)')
-  await expect(page.locator('output')).toHaveText('0.0 / 0.5 s')
+  const editor3 = surface.locator('.Editor')
+  await expect(editor3).toHaveText('first complete editor paint')
+  const explorer3 = surface.locator('.Explorer')
+  await expect(explorer3).toHaveText('hello.js')
+  const workbench = surface.locator('#Workbench')
+  await expect(workbench).toHaveCSS('background-color', 'rgb(32, 55, 71)')
+  const targetLocator = page.locator('output')
+  await expect(targetLocator).toHaveText('0.0 / 0.5 s')
   const slider = page.getByRole('slider')
   await slider.focus()
   await page.keyboard.press('End')
-  await expect(surface.locator('.Editor')).toHaveText('edited')
+  const editor4 = surface.locator('.Editor')
+  await expect(editor4).toHaveText('edited')
   await page.keyboard.press('Home')
-  await expect(surface.locator('.Editor')).toHaveText('first complete editor paint')
+  const editor5 = surface.locator('.Editor')
+  await expect(editor5).toHaveText('first complete editor paint')
   await page.keyboard.press('End')
   await expect(slider).toHaveValue('500')
   await page.clock.install({ time: 0 })
   await page.clock.pauseAt(1000)
   await page.getByRole('button', { exact: true, name: 'Play' }).click()
   await expect(slider).toHaveValue('0')
-  await expect(surface.locator('.Editor')).toHaveText('first complete editor paint')
+  const editor6 = surface.locator('.Editor')
+  await expect(editor6).toHaveText('first complete editor paint')
   await page.clock.resume()
-  await expect(surface.locator('.Editor')).toHaveText('edited')
+  const editor7 = surface.locator('.Editor')
+  await expect(editor7).toHaveText('edited')
   await expect(page.getByRole('button', { exact: true, name: 'Play' })).toBeVisible()
 })
 
@@ -206,7 +266,8 @@ test('local recordings survive page reload', async ({ page }) => {
     async (localId) => window.api.mountPlayer(document.body, { source: { localId }, workerUrl: '/dist/sessionReplayWorkerMain.js' }),
     id,
   )
-  await expect(page.locator('.SessionReplaySurface').locator('.Editor')).toContainText('const answer')
+  const editor8 = page.locator('.SessionReplaySurface').locator('.Editor')
+  await expect(editor8).toContainText('const answer')
 })
 
 test('replay icon button supports keyboard play, pause and seeking', async ({ page }) => {
@@ -215,16 +276,19 @@ test('replay icon button supports keyboard play, pause and seeking', async ({ pa
   await page.clock.pauseAt(1000)
   const controls = page.getByRole('group', { name: 'Session replay controls' })
   const play = controls.getByRole('button', { exact: true, name: 'Play' })
-  await expect(play.locator('svg')).toHaveAttribute('aria-hidden', 'true')
+  const targetLocator2 = play.locator('svg')
+  await expect(targetLocator2).toHaveAttribute('aria-hidden', 'true')
   const playIcon = await play.locator('path').getAttribute('d')
   await play.focus()
   await page.keyboard.press('Space')
   const pause = controls.getByRole('button', { exact: true, name: 'Pause' })
   await expect(pause).toBeFocused()
-  await expect(pause.locator('path')).not.toHaveAttribute('d', playIcon!)
+  const targetLocator3 = pause.locator('path')
+  await expect(targetLocator3).not.toHaveAttribute('d', playIcon!)
   await page.keyboard.press('Space')
   await expect(play).toBeFocused()
-  await expect(play.locator('path')).toHaveAttribute('d', playIcon!)
+  const targetLocator4 = play.locator('path')
+  await expect(targetLocator4).toHaveAttribute('d', playIcon!)
   await page.keyboard.press('Tab')
   const slider = controls.getByRole('slider')
   await expect(slider).toBeFocused()
@@ -357,7 +421,8 @@ test('activity chart shows quiet gaps and peaks, and clicking it keeps playback 
   await expect(page.getByRole('button', { exact: true, name: 'Pause' })).toBeVisible()
   await chart.click({ position: { x: bounds.width * 0.82, y: 24 } })
   await expect(page.getByRole('button', { exact: true, name: 'Pause' })).toBeVisible()
-  await expect(page.locator('.SessionReplaySurface').locator('.Editor')).toHaveText('activity near the end')
+  const editor9 = page.locator('.SessionReplaySurface').locator('.Editor')
+  await expect(editor9).toHaveText('activity near the end')
   expect(Number(await slider.inputValue())).toBeGreaterThanOrEqual(8100)
   expect(Number(await slider.inputValue())).toBeLessThan(8300)
   await expect(slider).toBeFocused()
@@ -365,10 +430,12 @@ test('activity chart shows quiet gaps and peaks, and clicking it keeps playback 
   await slider.focus()
   await page.keyboard.press('Home')
   await expect(slider).toHaveValue('0')
-  await expect(chart.locator('line')).toHaveAttribute('x1', '0')
+  const targetLocator5 = chart.locator('line')
+  await expect(targetLocator5).toHaveAttribute('x1', '0')
   await page.keyboard.press('End')
   await expect(slider).toHaveValue('10000')
-  await expect(chart.locator('line')).toHaveAttribute('x1', '240')
+  const targetLocator6 = chart.locator('line')
+  await expect(targetLocator6).toHaveAttribute('x1', '240')
 })
 
 test('a zero-duration replay has a flat activity chart and can be clicked safely', async ({ page }) => {
@@ -380,10 +447,12 @@ test('a zero-duration replay has a flat activity chart and can be clicked safely
     })
   })
   const chart = page.getByRole('img', { name: 'Session replay activity' })
-  await expect(chart.locator('path')).toHaveAttribute('d', '')
+  const targetLocator7 = chart.locator('path')
+  await expect(targetLocator7).toHaveAttribute('d', '')
   await chart.click()
   await expect(page.getByRole('slider')).toHaveValue('0')
-  await expect(page.locator('output')).toHaveText('0.0 / 0.0 s')
+  const targetLocator8 = page.locator('output')
+  await expect(targetLocator8).toHaveText('0.0 / 0.0 s')
 })
 
 test('timeline hover previews seek independently and leave the playing frame untouched', async ({ page }) => {
@@ -394,19 +463,25 @@ test('timeline hover previews seek independently and leave the playing frame unt
   const popup = page.locator('.SessionReplayPreview')
   const preview = page.frameLocator('iframe[title="Session replay preview"]')
   await expect(popup).toBeVisible()
-  await expect(preview.locator('.Editor')).toHaveText('edited after typing')
-  await expect(preview.locator('.Explorer')).toHaveCount(0)
-  await expect(page.locator('.SessionReplaySurface .Editor')).toContainText('const answer = 42')
+  const editor10 = preview.locator('.Editor')
+  await expect(editor10).toHaveText('edited after typing')
+  const explorer4 = preview.locator('.Explorer')
+  await expect(explorer4).toHaveCount(0)
+  const editor11 = page.locator('.SessionReplaySurface .Editor')
+  await expect(editor11).toContainText('const answer = 42')
   await expect(slider).toHaveValue('0')
   await slider.hover({ position: { x: 7, y: 14 } })
-  await expect(preview.locator('.Editor')).toContainText('const answer = 42')
-  await expect(preview.locator('.Explorer')).toContainText('hello.js')
+  const editor12 = preview.locator('.Editor')
+  await expect(editor12).toContainText('const answer = 42')
+  const explorer5 = preview.locator('.Explorer')
+  await expect(explorer5).toContainText('hello.js')
   await page.clock.install({ time: 0 })
   await page.clock.pauseAt(1000)
   await page.getByRole('button', { exact: true, name: 'Play' }).click()
   await slider.hover({ position: { x: bounds.width - 7, y: 14 } })
   await page.clock.runFor(100)
-  await expect(preview.locator('.Editor')).toHaveText('edited after typing')
+  const editor13 = preview.locator('.Editor')
+  await expect(editor13).toHaveText('edited after typing')
   await expect(page.getByRole('button', { exact: true, name: 'Pause' })).toBeVisible()
   expect(Number(await slider.inputValue())).toBeLessThan(1000)
   await page.mouse.move(0, 0)
@@ -439,11 +514,16 @@ test('preview styles, root themes and media queries are isolated from playback',
   const bounds = (await chart.boundingBox())!
   await chart.dispatchEvent('pointermove', { clientX: bounds.x + bounds.width, pointerType: 'mouse' })
   const preview = page.frameLocator('iframe[title="Session replay preview"]')
-  await expect(preview.locator('.Editor')).toHaveCSS('color', 'rgb(255, 0, 0)')
-  await expect(preview.locator('.Editor')).toHaveCSS('background-color', 'rgb(0, 0, 255)')
-  await expect(preview.locator('html')).toHaveClass('after')
-  await expect(page.locator('html')).toHaveClass('before')
-  await expect(page.locator('.SessionReplaySurface .Editor')).toHaveCSS('color', 'rgb(0, 128, 0)')
+  const editor14 = preview.locator('.Editor')
+  await expect(editor14).toHaveCSS('color', 'rgb(255, 0, 0)')
+  const editor15 = preview.locator('.Editor')
+  await expect(editor15).toHaveCSS('background-color', 'rgb(0, 0, 255)')
+  const targetLocator9 = preview.locator('html')
+  await expect(targetLocator9).toHaveClass('after')
+  const targetLocator10 = page.locator('html')
+  await expect(targetLocator10).toHaveClass('before')
+  const editor16 = page.locator('.SessionReplaySurface .Editor')
+  await expect(editor16).toHaveCSS('color', 'rgb(0, 128, 0)')
 })
 
 test('preview setting persists and disables preview requests and rendering', async ({ page }) => {
@@ -451,20 +531,25 @@ test('preview setting persists and disables preview requests and rendering', asy
   const setting = page.getByRole('checkbox', { name: 'Timeline previews' })
   await expect(setting).toBeChecked()
   await page.getByRole('slider').hover()
-  await expect(page.locator('.SessionReplayPreview')).toBeVisible()
+  const sessionReplayPreview = page.locator('.SessionReplayPreview')
+  await expect(sessionReplayPreview).toBeVisible()
   await setting.uncheck()
   await page.getByRole('slider').hover()
-  await expect(page.locator('.SessionReplayPreview')).toBeHidden()
-  await expect(page.locator('iframe')).toHaveCount(0)
+  const sessionReplayPreview2 = page.locator('.SessionReplayPreview')
+  await expect(sessionReplayPreview2).toBeHidden()
+  const targetLocator11 = page.locator('iframe')
+  await expect(targetLocator11).toHaveCount(0)
   await page.reload()
   await page.waitForFunction(() => window.api)
   await timeline(page)
   await expect(setting).not.toBeChecked()
   await page.getByRole('slider').hover()
-  await expect(page.locator('iframe')).toHaveCount(0)
+  const targetLocator12 = page.locator('iframe')
+  await expect(targetLocator12).toHaveCount(0)
   await setting.check()
   await page.getByRole('slider').hover()
-  await expect(page.locator('.SessionReplayPreview')).toBeVisible()
+  const sessionReplayPreview3 = page.locator('.SessionReplayPreview')
+  await expect(sessionReplayPreview3).toBeVisible()
 })
 
 test('preview stays within a narrow viewport and dismisses on Escape', async ({ page }) => {
@@ -501,16 +586,21 @@ test('leaving the timeline discards delayed previews and disabling stops further
   await page.clock.install()
   await page.getByRole('slider').hover()
   await page.clock.runFor(100)
-  await expect(page.locator('html')).toHaveAttribute('data-preview-requests', '1')
+  const targetLocator13 = page.locator('html')
+  await expect(targetLocator13).toHaveAttribute('data-preview-requests', '1')
   await page.mouse.move(0, 0)
   await page.clock.runFor(1000)
-  await expect(page.locator('.SessionReplayPreview')).toBeHidden()
-  await expect(page.locator('iframe')).toHaveCount(0)
+  const sessionReplayPreview4 = page.locator('.SessionReplayPreview')
+  await expect(sessionReplayPreview4).toBeHidden()
+  const targetLocator14 = page.locator('iframe')
+  await expect(targetLocator14).toHaveCount(0)
   await page.getByRole('checkbox', { name: 'Timeline previews' }).uncheck()
   await page.getByRole('slider').hover()
   await page.clock.runFor(1000)
-  await expect(page.locator('html')).toHaveAttribute('data-preview-requests', '1')
-  await expect(page.locator('iframe')).toHaveCount(0)
+  const targetLocator15 = page.locator('html')
+  await expect(targetLocator15).toHaveAttribute('data-preview-requests', '1')
+  const targetLocator16 = page.locator('iframe')
+  await expect(targetLocator16).toHaveCount(0)
 })
 
 test('an explicit preview option overrides the saved setting and player disposal removes the preview', async ({ page }) => {
@@ -527,11 +617,15 @@ test('an explicit preview option overrides the saved setting and player disposal
   await expect(setting).not.toBeChecked()
   await setting.check()
   await page.getByRole('slider').hover()
-  await expect(page.locator('.SessionReplayPreview')).toBeVisible()
-  await expect(page.locator('.SessionReplayPreviewTime')).toHaveText('0.0 s')
+  const sessionReplayPreview5 = page.locator('.SessionReplayPreview')
+  await expect(sessionReplayPreview5).toBeVisible()
+  const sessionReplayPreviewTime = page.locator('.SessionReplayPreviewTime')
+  await expect(sessionReplayPreviewTime).toHaveText('0.0 s')
   await page.evaluate(() => window.stopObserving())
-  await expect(page.locator('.SessionReplayPreview')).toHaveCount(0)
-  await expect(page.locator('iframe')).toHaveCount(0)
+  const sessionReplayPreview6 = page.locator('.SessionReplayPreview')
+  await expect(sessionReplayPreview6).toHaveCount(0)
+  const targetLocator17 = page.locator('iframe')
+  await expect(targetLocator17).toHaveCount(0)
 })
 
 test('dragging the activity timeline updates the preview and progress before release and captures the pointer outside the chart', async ({
@@ -548,8 +642,10 @@ test('dragging the activity timeline updates the preview and progress before rel
   for (const fraction of [0.75, 0.25]) {
     await page.mouse.move(bounds.x + bounds.width * fraction, bounds.y + bounds.height / 2, { steps: 5 })
     const text = fraction > 0.5 ? 'edited after typing' : 'const answer'
-    await expect(page.locator('.SessionReplaySurface .Editor')).toContainText(text)
-    await expect(preview.locator('.Editor')).toContainText(text)
+    const editor17 = page.locator('.SessionReplaySurface .Editor')
+    await expect(editor17).toContainText(text)
+    const editor18 = preview.locator('.Editor')
+    await expect(editor18).toContainText(text)
     await expect(slider).toHaveValue(String(1500 * fraction))
     await expect(slider).toHaveCSS('--replay-progress', `${fraction * 100}%`)
     await expect(cursor).toHaveAttribute('x1', String(fraction * 240))
@@ -562,7 +658,8 @@ test('dragging the activity timeline updates the preview and progress before rel
   await expect(slider).toHaveCSS('--replay-progress', '0%')
   await page.mouse.up()
   await chart.hover({ position: { x: bounds.width * 0.75, y: bounds.height / 2 } })
-  await expect(preview.locator('.Editor')).toHaveText('edited after typing')
+  const editor19 = preview.locator('.Editor')
+  await expect(editor19).toHaveText('edited after typing')
   await expect(slider).toHaveValue('0')
 })
 
@@ -575,9 +672,43 @@ test('cancelling an activity timeline drag stops seeking', async ({ page }) => {
   await expect(page.getByRole('slider')).toHaveValue('375')
   await chart.dispatchEvent('pointercancel', { pointerId: 1 })
   await page.mouse.move(bounds.x + bounds.width * 0.75, bounds.y + bounds.height / 2)
-  await expect(page.frameLocator('iframe[title="Session replay preview"]').locator('.Editor')).toHaveText('edited after typing')
+  const editor20 = page.frameLocator('iframe[title="Session replay preview"]').locator('.Editor')
+  await expect(editor20).toHaveText('edited after typing')
   await expect(page.getByRole('slider')).toHaveValue('375')
   await page.mouse.up()
+})
+
+test('changes playback speed without jumping and keeps the selected speed after seeking', async ({ page }) => {
+  await timeline(page)
+  await page.clock.install({ time: 0 })
+  await page.clock.pauseAt(1000)
+  const speed = page.getByRole('combobox', { name: 'Playback speed' })
+  const slider = page.getByRole('slider')
+  const play = page.getByRole('button', { exact: true, name: 'Play' })
+  const pause = page.getByRole('button', { exact: true, name: 'Pause' })
+
+  await expect(speed).toHaveValue('1')
+  await speed.selectOption('2')
+  await expect(slider).toHaveValue('0')
+  await play.click()
+  await expect(pause).toBeVisible()
+  await page.clock.runFor(50)
+  await expect(slider).toHaveValue('100')
+
+  await speed.selectOption('0.5')
+  await expect(slider).toHaveValue('100')
+  await page.clock.runFor(50)
+  await expect(slider).toHaveValue('125')
+
+  await pause.click()
+  await expect(play).toBeVisible()
+  await slider.press('Home')
+  await expect(slider).toHaveValue('0')
+  await expect(speed).toHaveValue('0.5')
+  await play.click()
+  await expect(pause).toBeVisible()
+  await page.clock.runFor(50)
+  await expect(slider).toHaveValue('25')
 })
 
 for (const playing of [false, true]) {
@@ -602,7 +733,8 @@ for (const playing of [false, true]) {
         } else {
           await target.click({ position: { x: bounds.width * fraction, y: bounds.height / 2 } })
         }
-        await expect(page.locator('.SessionReplaySurface .Editor')).toContainText(fraction > 0.5 ? 'edited after typing' : 'const answer')
+        const editor21 = page.locator('.SessionReplaySurface .Editor')
+        await expect(editor21).toContainText(fraction > 0.5 ? 'edited after typing' : 'const answer')
         await expect(page.getByRole('button', { exact: true, name: buttonName })).toBeVisible()
         const position = Number(await slider.inputValue())
         expect(position).toBeGreaterThan(1500 * fraction - 30)
@@ -637,11 +769,14 @@ test('player receives its controls and sanitized replay frame as virtual DOM fro
     }
   })
   await timeline(page)
-  await expect(page.locator('html')).toHaveAttribute('data-worker-view', 'true')
-  await expect(page.locator('html')).toHaveAttribute('data-worker-frame', 'true')
+  const targetLocator18 = page.locator('html')
+  await expect(targetLocator18).toHaveAttribute('data-worker-view', 'true')
+  const targetLocator19 = page.locator('html')
+  await expect(targetLocator19).toHaveAttribute('data-worker-frame', 'true')
   await page.getByRole('slider').focus()
   await page.keyboard.press('End')
-  await expect(page.locator('.SessionReplaySurface .Editor')).toHaveText('edited after typing')
+  const editor22 = page.locator('.SessionReplaySurface .Editor')
+  await expect(editor22).toHaveText('edited after typing')
   await expect(page.getByRole('slider')).toBeFocused()
 })
 
@@ -652,13 +787,116 @@ test('preview controls remain separate from recorded input controls', async ({ p
     document.querySelector('.Editor')!.append(checkbox)
   })
   await timeline(page)
-  await expect(page.locator('.SessionReplaySurface input[type="checkbox"]')).toHaveCount(1)
+  const sessionReplaySurface = page.locator('.SessionReplaySurface input[type="checkbox"]')
+  await expect(sessionReplaySurface).toHaveCount(1)
   await page.getByRole('checkbox', { name: 'Timeline previews' }).uncheck()
   await page.getByRole('slider').hover()
-  await expect(page.locator('.SessionReplayPreview')).toBeHidden()
-  await expect(page.locator('iframe')).toHaveCount(0)
-  await expect(page.locator('.SessionReplaySurface input[type="checkbox"]')).not.toBeChecked()
+  const sessionReplayPreview7 = page.locator('.SessionReplayPreview')
+  await expect(sessionReplayPreview7).toBeHidden()
+  const targetLocator20 = page.locator('iframe')
+  await expect(targetLocator20).toHaveCount(0)
+  const sessionReplaySurface2 = page.locator('.SessionReplaySurface input[type="checkbox"]')
+  await expect(sessionReplaySurface2).not.toBeChecked()
   await page.getByRole('checkbox', { name: 'Timeline previews' }).check()
   await page.getByRole('slider').hover()
-  await expect(page.locator('.SessionReplayPreview')).toBeVisible()
+  const sessionReplayPreview8 = page.locator('.SessionReplayPreview')
+  await expect(sessionReplayPreview8).toBeVisible()
+})
+
+test('keeps a resized command replay wide enough to show the right edge', async ({ page }) => {
+  await page.setViewportSize({ height: 1000, width: 1680 })
+  await page.evaluate(async () => {
+    const commands = [
+      ['Viewlet.createFunctionalRoot', 'Layout', 1, true],
+      [
+        'Viewlet.setDom2',
+        1,
+        [
+          { childCount: 1, id: 'Workbench', type: 4 },
+          { childCount: 0, id: 'right-edge', type: 4 },
+        ],
+      ],
+      ['Viewlet.appendToBody', 1],
+      [
+        'Viewlet.setCss',
+        1,
+        '#Workbench { width: 100%; height: 100%; --TitleBarWidth: 800px; } #right-edge { position: absolute; left: calc(var(--TitleBarWidth) - 20px); width: 20px; height: 20px; background: red; }',
+      ],
+      [
+        'Viewlet.setCss',
+        1,
+        '#Workbench { width: 100%; height: 100%; --TitleBarWidth: 1600px; } #right-edge { position: absolute; left: calc(var(--TitleBarWidth) - 20px); width: 20px; height: 20px; background: red; }',
+      ],
+    ]
+    await window.api.mountPlayer(document.body, {
+      source: {
+        session: {
+          events: [
+            {
+              data: { commandReplay: true, dom: { children: [], tag: 'body' }, styles: [], viewport: [800, 600] },
+              sequence: 0,
+              timestamp: 0,
+              type: 'frame',
+            },
+            ...commands.map(([method, ...params], index) => ({
+              data: { connection: 1, direction: 'to-renderer', message: { method, params }, renderer: true },
+              sequence: index + 1,
+              timestamp: index === 4 ? 1000 : 0,
+              type: 'message',
+            })),
+          ],
+          version: 1,
+        },
+      },
+      workerUrl: '/dist/sessionReplayWorkerMain.js',
+    })
+  })
+  const surface = page.locator('.SessionReplaySurface')
+  const slider = page.getByRole('slider')
+  await expect(surface).toHaveCSS('width', '800px')
+  await slider.press('End')
+  await expect(surface).toHaveCSS('width', '1600px')
+  const rightEdge = surface.locator('#right-edge')
+  await expect(rightEdge).toBeInViewport()
+  await slider.press('Home')
+  await expect(surface).toHaveCSS('width', '800px')
+})
+
+test('records real pointer moves and replays their coordinates when seeking', async ({ page }) => {
+  await page.evaluate(async () => {
+    const client = window.api.createClient('/dist/sessionReplayWorkerMain.js')
+    await client.invoke('start', { local: false, upload: false })
+    await client.invoke('record', 'frame', window.api.capture(document))
+    let recorded = 0
+    const stop = window.api.observePointer(
+      document,
+      async (position) => {
+        await client.invoke('record', 'pointermove', position)
+        recorded++
+        document.body.dataset.recordedPointers = String(recorded)
+        if (recorded !== 2) return
+        stop()
+        const session = await client.invoke('export')
+        client.dispose()
+        await window.api.mountPlayer(document.body, { source: { session }, workerUrl: '/dist/sessionReplayWorkerMain.js' })
+      },
+      (error) => {
+        throw error
+      },
+    )
+  })
+  await page.mouse.move(123, 145)
+  const targetLocator21 = page.locator('body')
+  await expect(targetLocator21).toHaveAttribute('data-recorded-pointers', '1')
+  await page.mouse.move(303, 305)
+  const slider = page.getByRole('slider')
+  await expect(slider).toBeEnabled()
+  const cursor = page.locator('.SessionReplayCursor')
+  await expect(cursor).toHaveCount(0)
+  await slider.focus()
+  await page.keyboard.press('End')
+  await expect(cursor).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 303, 305)')
+  await expect(cursor).toHaveCSS('pointer-events', 'none')
+  await page.keyboard.press('Home')
+  await expect(cursor).toHaveCount(0)
 })

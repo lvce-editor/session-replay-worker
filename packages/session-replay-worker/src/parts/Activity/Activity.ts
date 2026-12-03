@@ -8,7 +8,8 @@ export const getActivity = (events: readonly ReplayEvent[], duration: number, st
   if (duration <= 0) return counts
   let initialFrame = true
   for (const event of events) {
-    if (event.type === 'frame' && initialFrame) {
+    if (event.type === 'pointermove') continue
+    if (initialFrame && event.type === 'frame') {
       initialFrame = false
       continue
     }

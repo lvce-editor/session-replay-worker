@@ -140,18 +140,36 @@ export const playerStyles = `
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.SessionReplayControls > .SessionReplayPreviewSetting {
+.SessionReplayControls > .SessionReplaySettings {
   grid-column: 2 / -1;
   grid-row: 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: center;
+}
+.SessionReplaySettings > label {
   display: flex;
   align-items: center;
   gap: 6px;
   min-height: 24px;
-  font: inherit;
   cursor: pointer;
 }
-.SessionReplayPreviewSetting > input {
+.SessionReplaySettings input {
   accent-color: #00adef;
+}
+.SessionReplayPlaybackSpeed {
+  min-height: 28px;
+  padding: 2px 6px;
+  border: 1px solid #ffffff66;
+  border-radius: 4px;
+  background: #181a1f;
+  color: inherit;
+  font: inherit;
+}
+.SessionReplayPlaybackSpeed:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
 }
 .SessionReplay > .SessionReplayPreview {
   position: fixed;

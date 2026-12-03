@@ -1,6 +1,24 @@
 import type { Test } from '@lvce-editor/test-with-playwright'
+import type { ReplayNode, SeekResult } from '../../session-replay-worker/src/parts/Types/Types.ts'
 
 export const name = 'session-replay.settings'
+
+const assertPooledStyles = (session: { events: { styleDefinitions?: string[]; valueDefinitions?: unknown[] }[]; version: number }): void => {
+  const definitions = session.events.flatMap((event) => event.styleDefinitions || [])
+  if (session.version !== 3 || definitions.length === 0 || new Set(definitions).size !== definitions.length) {
+    throw new Error('Proxy recording must define each stylesheet text once')
+  }
+  const values = session.events.flatMap((event) => (event.valueDefinitions || []).map((value) => JSON.stringify(value)))
+  if (new Set(values).size !== values.length) {
+    throw new Error('Proxy recording must define each pooled command argument once')
+  }
+}
+
+const assertReplayedStyles = (styles: unknown[]): void => {
+  if (styles.length === 0 || styles.some((style) => typeof style !== 'string')) {
+    throw new Error('Replayed styles must resolve to stylesheet texts')
+  }
+}
 
 export const test: Test = async ({ Command, Editor, expect, FileSystem, Locator, Main, Settings }) => {
   const assertDisabled = async (): Promise<void> => {
@@ -23,6 +41,7 @@ export const test: Test = async ({ Command, Editor, expect, FileSystem, Locator,
     const session = JSON.parse(await Command.execute('FileSystem.readFile', 'app://session.json'))
     const frames = session.events.filter((event) => event.type === 'frame')
     if (frames.length !== 1 || !frames[0].data.commandReplay) throw new Error('Proxy recording must contain exactly one initial frame')
+    assertPooledStyles(session)
     if (session.events.some((event) => event.type === 'message' && !event.data.renderer)) {
       throw new Error('Session replay must exclude unrelated worker traffic')
     }
@@ -33,7 +52,7 @@ export const test: Test = async ({ Command, Editor, expect, FileSystem, Locator,
     const workerUrl = new URL('/packages/renderer-worker/node_modules/@lvce-editor/renderer-process/dist/sessionReplayWorkerMain.js', import.meta.url)
     const worker = new Worker(workerUrl, { type: 'module' })
     let id = 0
-    const invoke = (method: string, ...params: unknown[]): Promise<any> =>
+    const invoke = <T>(method: string, ...params: unknown[]): Promise<T> =>
       new Promise((resolve, reject) => {
         const requestId = ++id
         worker.onmessage = ({ data }): void => {
@@ -46,12 +65,13 @@ export const test: Test = async ({ Command, Editor, expect, FileSystem, Locator,
       })
     try {
       await invoke('load', { session })
-      const result = await invoke('seek', session.events.at(-1).timestamp)
-      const textContent = (node): string => (node.text || '') + (node.children || []).map(textContent).join('')
+      const result = await invoke<SeekResult>('seek', session.events.at(-1).timestamp)
+      assertReplayedStyles(result.frame.styles)
+      const textContent = (node: ReplayNode): string => (node.text || '') + (node.children || []).map(textContent).join('')
       if (!textContent(result.frame.dom).includes('before proxied edit')) {
         throw new Error('Replayed virtual DOM must contain the real editor edit')
       }
-      const initial = await invoke('seek', 0)
+      const initial = await invoke<SeekResult>('seek', 0)
       if (textContent(initial.frame.dom).includes('before proxied edit')) throw new Error('Seeking backwards must restore the initial DOM')
     } finally {
       worker.terminate()
