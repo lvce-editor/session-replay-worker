@@ -1,4 +1,5 @@
 import type { Test } from '@lvce-editor/test-with-playwright'
+import type { ReplayNode, SeekResult } from '../../session-replay-worker/src/parts/Types/Types.ts'
 
 export const name = 'session-replay.settings'
 
@@ -47,7 +48,7 @@ export const test: Test = async ({ Command, Editor, expect, FileSystem, Locator,
     const workerUrl = new URL('/packages/renderer-worker/node_modules/@lvce-editor/renderer-process/dist/sessionReplayWorkerMain.js', import.meta.url)
     const worker = new Worker(workerUrl, { type: 'module' })
     let id = 0
-    const invoke = (method: string, ...params: unknown[]): Promise<any> =>
+    const invoke = <T>(method: string, ...params: unknown[]): Promise<T> =>
       new Promise((resolve, reject) => {
         const requestId = ++id
         worker.onmessage = ({ data }): void => {
@@ -60,13 +61,13 @@ export const test: Test = async ({ Command, Editor, expect, FileSystem, Locator,
       })
     try {
       await invoke('load', { session })
-      const result = await invoke('seek', session.events.at(-1).timestamp)
+      const result = await invoke<SeekResult>('seek', session.events.at(-1).timestamp)
       assertReplayedStyles(result.frame.styles)
-      const textContent = (node): string => (node.text || '') + (node.children || []).map(textContent).join('')
+      const textContent = (node: ReplayNode): string => (node.text || '') + (node.children || []).map(textContent).join('')
       if (!textContent(result.frame.dom).includes('before proxied edit')) {
         throw new Error('Replayed virtual DOM must contain the real editor edit')
       }
-      const initial = await invoke('seek', 0)
+      const initial = await invoke<SeekResult>('seek', 0)
       if (textContent(initial.frame.dom).includes('before proxied edit')) throw new Error('Seeking backwards must restore the initial DOM')
     } finally {
       worker.terminate()

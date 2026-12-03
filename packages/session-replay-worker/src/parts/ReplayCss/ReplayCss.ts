@@ -14,7 +14,7 @@ export const replayCss = (css: string, assetBaseUrl?: string, inline = false): s
     const ast = parse(css, { context: inline ? 'declarationList' : 'stylesheet', parseCustomProperty: true })
     if (!inline) {
       walk(ast, (node, item, list) => {
-        if (node.type !== 'TypeSelector' || ident.decode(node.name).toLowerCase() !== 'body' || !item || !list) return
+        if (!item || !list || node.type !== 'TypeSelector' || ident.decode(node.name).toLowerCase() !== 'body') return
         const selector = node as { name: string; type: string }
         selector.type = 'ClassSelector'
         selector.name = 'SessionReplaySurface'
@@ -44,15 +44,11 @@ export const replayCss = (css: string, assetBaseUrl?: string, inline = false): s
         let unsafe = false
         walk(node.value, (value) => {
           if (value.type === 'Raw' || (value.type === 'Function' && blockedFunctions.includes(ident.decode(value.name).toLowerCase()))) unsafe = true
-          if (value.type === 'Url') {
-            const resolved = resolveAssetUrl(value.value, assetBaseUrl)
-            if (resolved) value.value = resolved
-            else if (
-              !/^data:(?:image\/(?:png|jpeg|gif|webp)|font\/[\w-]+);base64,[a-z\d+/=\s]+$/i.test(value.value) &&
-              !/^#[\w-]+$/.test(value.value)
-            )
-              unsafe = true
-          }
+          if (value.type !== 'Url') return
+          const resolved = resolveAssetUrl(value.value, assetBaseUrl)
+          if (resolved) value.value = resolved
+          else if (!/^data:(?:image\/(?:png|jpeg|gif|webp)|font\/[\w-]+);base64,[a-z\d+/=\s]+$/i.test(value.value) && !/^#[\w-]+$/.test(value.value))
+            unsafe = true
         })
         if (unsafe) list.remove(item)
         return this.skip

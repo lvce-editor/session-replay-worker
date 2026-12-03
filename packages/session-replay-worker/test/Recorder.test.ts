@@ -64,7 +64,7 @@ test('upload-only does not touch IndexedDB and retries exactly the same failed b
   const requests: { url: string; body: unknown }[] = []
   const recorder = createRecorder({
     fetch: async (url, options) => {
-      if (typeof options?.body !== 'string') throw new Error('Expected a JSON request body')
+      if (typeof options?.body !== 'string') throw new TypeError('Expected a JSON request body')
       if (!(url instanceof URL)) throw new TypeError('Expected a URL')
       const body = JSON.parse(options.body)
       requests.push({ body, url: url.href })
@@ -100,7 +100,7 @@ test('concurrent flushes share one request and events arriving during upload are
   const batches: { sequence: number }[][] = []
   const recorder = createRecorder({
     fetch: async (_url, options) => {
-      if (typeof options?.body !== 'string') throw new Error('Expected a JSON request body')
+      if (typeof options?.body !== 'string') throw new TypeError('Expected a JSON request body')
       const body = JSON.parse(options.body)
       if (!body.events) return Response.json({ id: 'id', uploadToken: 'token' })
       batches.push(body.events)
@@ -136,7 +136,7 @@ test('captures platform metadata at start and preserves it in storage, export an
   const requests: Record<string, unknown>[] = []
   const recorder = createRecorder({
     fetch: async (_url, options) => {
-      if (typeof options?.body !== 'string') throw new Error('Expected a JSON request body')
+      if (typeof options?.body !== 'string') throw new TypeError('Expected a JSON request body')
       requests.push(JSON.parse(options.body))
       return Response.json({ id: 'remote', uploadToken: 'token' })
     },

@@ -11,9 +11,8 @@ export const capture = (document: Document): Frame => {
     if (original.nodeType === 3) return { text: original.textContent }
     if (original.nodeType !== 1) return undefined
     const node = original as Element
-    if (omitted.includes(node.tagName)) return undefined
     // Attributes also work on XML elements without a dataset property.
-    if (node.hasAttribute('data-session-replay-ignore')) return undefined
+    if (omitted.includes(node.tagName) || node.hasAttribute('data-session-replay-ignore')) return undefined
     const terminal = node.matches('.Terminal, .TerminalView, .XtermTerminal, .xterm')
     if (terminal || unsupported.includes(node.tagName) || node.hasAttribute('data-session-replay-placeholder')) {
       const { height, width } = node.getBoundingClientRect()

@@ -48,7 +48,7 @@ export const createRecorder = ({
     if (!metadata || (type === 'pointermove' && options.recordPointerMovement === false)) return
     const newStyles = new Map<string, number>()
     const intern = (value: unknown): number => {
-      if (typeof value !== 'string') throw new Error('Invalid replay stylesheet text')
+      if (typeof value !== 'string') throw new TypeError('Invalid replay stylesheet text')
       const id = stylesheetIds.get(value) ?? newStyles.get(value)
       if (id !== undefined) return id
       const next = stylesheetIds.size + newStyles.size
@@ -81,12 +81,14 @@ export const createRecorder = ({
     size += eventSize
     events.push(event)
     if (options.upload) pending.push(event)
-    if (options.local) {
-      // A failed local write must not leave later events with missing definitions.
-      localWrites = localWrites.then(() => storage!.save(metadata, [event]))
-      await localWrites
-      saved++
+    if (!options.local) {
+      return
     }
+
+    // A failed local write must not leave later events with missing definitions.
+    localWrites = localWrites.then(() => storage!.save(metadata, [event]))
+    await localWrites
+    saved++
   }
   const doUpload = async (): Promise<void> => {
     if (!options?.upload || pending.length === 0) return
@@ -133,15 +135,13 @@ export const createRecorder = ({
   }
   const flush = (): Promise<void> => {
     uploadPromise ||= doUpload()
-      .then(
-        () => {
-          lastError = ''
-        },
-        (error) => {
-          lastError = error.message
-          throw error
-        },
-      )
+      .then(() => {
+        lastError = ''
+      })
+      .catch((error) => {
+        lastError = error.message
+        throw error
+      })
       .finally(() => {
         uploadPromise = undefined
       })

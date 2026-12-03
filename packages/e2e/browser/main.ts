@@ -20,8 +20,14 @@ const runCase = (name: string): Promise<string> =>
       resolve(error)
     }
     const onMessage = (event: MessageEvent): void => {
-      if (event.source !== frame.contentWindow || event.origin !== location.origin) return
-      if (event.data?.type !== 'replay-test-result' || event.data.name !== name || typeof event.data.error !== 'string') return
+      if (
+        event.source !== frame.contentWindow ||
+        event.origin !== location.origin ||
+        event.data?.type !== 'replay-test-result' ||
+        event.data.name !== name ||
+        typeof event.data.error !== 'string'
+      )
+        return
       finish(event.data.error)
     }
     // Bound a hung worker or missing fixture so the remaining tests can still run.

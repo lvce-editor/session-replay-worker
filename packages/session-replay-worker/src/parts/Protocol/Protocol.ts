@@ -59,7 +59,7 @@ export const validateSession = (value: unknown): PlaybackSession => {
       for (const text of styleDefinitions) styles.push(text)
     }
     if (event.type === 'frame') {
-      if (!Array.isArray(event.data?.styles)) throw new Error('Invalid replay frame styles')
+      if (!Array.isArray(event.data?.styles)) throw new TypeError('Invalid replay frame styles')
       return { ...event, data: { ...event.data, styles: event.data.styles.map(resolve) } }
     }
     if (event.type === 'message') {
