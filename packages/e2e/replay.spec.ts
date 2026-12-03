@@ -629,6 +629,39 @@ test('cancelling an activity timeline drag stops seeking', async ({ page }) => {
   await page.mouse.up()
 })
 
+test('changes playback speed without jumping and keeps the selected speed after seeking', async ({ page }) => {
+  await timeline(page)
+  await page.clock.install({ time: 0 })
+  await page.clock.pauseAt(1000)
+  const speed = page.getByRole('combobox', { name: 'Playback speed' })
+  const slider = page.getByRole('slider')
+  const play = page.getByRole('button', { exact: true, name: 'Play' })
+  const pause = page.getByRole('button', { exact: true, name: 'Pause' })
+
+  await expect(speed).toHaveValue('1')
+  await speed.selectOption('2')
+  await expect(slider).toHaveValue('0')
+  await play.click()
+  await expect(pause).toBeVisible()
+  await page.clock.runFor(50)
+  await expect(slider).toHaveValue('100')
+
+  await speed.selectOption('0.5')
+  await expect(slider).toHaveValue('100')
+  await page.clock.runFor(50)
+  await expect(slider).toHaveValue('125')
+
+  await pause.click()
+  await expect(play).toBeVisible()
+  await slider.press('Home')
+  await expect(slider).toHaveValue('0')
+  await expect(speed).toHaveValue('0.5')
+  await play.click()
+  await expect(pause).toBeVisible()
+  await page.clock.runFor(50)
+  await expect(slider).toHaveValue('25')
+})
+
 for (const playing of [false, true]) {
   const buttonName = playing ? 'Pause' : 'Play'
   const advance = playing ? 50 : 0

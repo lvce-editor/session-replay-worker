@@ -3,6 +3,7 @@ import type { SessionReplayState } from '../SessionReplayState/SessionReplayStat
 import type { ReplayNode } from '../Types/Types.ts'
 import { getActivityChart } from '../ActivityChart/ActivityChart.ts'
 import { playerStyles } from '../PlayerStyles/PlayerStyles.ts'
+import { playbackSpeeds } from '../ViewEvent/ViewEvent.ts'
 import { element } from '../VirtualDom/VirtualDom.ts'
 
 const getControlsVirtualDom = (state: SessionReplayState): ReplayNode => {
@@ -18,6 +19,13 @@ const getControlsVirtualDom = (state: SessionReplayState): ReplayNode => {
     true,
   )
   const maximum = String(Math.ceil(duration))
+  const speedOptions = playbackSpeeds.map((speed) => element('option', { value: String(speed) }, [{ text: `${speed}×` }]))
+  const speedSelect = {
+    ...element('select', { ...disabled, class: 'SessionReplayPlaybackSpeed' }, speedOptions),
+    value: String(state.playbackSpeed),
+  }
+  const speedSetting = element('label', {}, [{ text: 'Playback speed' }, speedSelect])
+  const previewSetting = element('label', {}, [{ ...element('input', { type: 'checkbox' }), checked: previewEnabled }, { text: 'Timeline previews' }])
   return element('div', { 'aria-label': 'Session replay controls', class: 'SessionReplayControls', role: 'group' }, [
     element('button', { ...disabled, 'aria-keyshortcuts': 'Space', 'aria-label': label, class: 'SessionReplayPlay', title: label, type: 'button' }, [
       icon,
@@ -41,10 +49,7 @@ const getControlsVirtualDom = (state: SessionReplayState): ReplayNode => {
     element('output', { 'aria-live': error ? 'assertive' : 'off', class: 'SessionReplayTime', ...(error && { role: 'alert' }) }, [
       { text: error || time },
     ]),
-    element('label', { class: 'SessionReplayPreviewSetting' }, [
-      { ...element('input', { type: 'checkbox' }), checked: previewEnabled },
-      { text: 'Timeline previews' },
-    ]),
+    element('div', { class: 'SessionReplaySettings' }, [speedSetting, previewSetting]),
   ])
 }
 
