@@ -100,7 +100,7 @@ test('seeking forwards, backwards, before start and beyond end', () => {
   }
 })
 for (const [name, value] of [
-  ['unknown version', { ...fixture, version: 3 }],
+  ['unknown version', { ...fixture, version: 4 }],
   ['missing events', { version: 1 }],
   ['out of order sequence', { events: [{ ...fixture.events[0], sequence: 1 }], version: 1 }],
   ['invalid time', { events: [{ ...fixture.events[0], timestamp: -1 }], version: 1 }],
@@ -218,7 +218,7 @@ test('captures platform metadata at start and preserves it in storage, export an
   expect(recorder.export()).toMatchObject(expected)
   expect(storage.saved).toHaveLength(1)
   expect(storage.saved[0][0]).toMatchObject(expected)
-  expect(requests[0]).toMatchObject({ ...expected, version: 2 })
+  expect(requests[0]).toMatchObject({ ...expected, version: 3 })
   expect(requests.slice(1)).toHaveLength(2)
   for (const request of requests.slice(1)) {
     expect(request).not.toHaveProperty('userAgent')

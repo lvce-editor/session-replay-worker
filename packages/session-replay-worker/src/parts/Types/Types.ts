@@ -34,8 +34,9 @@ export interface SessionMetadata {
   version: number
 }
 
-// Each version 2 event contributes definitions before resolving its references.
-export type StoredReplayEvent = ReplayEvent<string | number> & { styleDefinitions?: string[] }
+// Each version 2 or 3 event contributes definitions before resolving its references.
+// Version 3 events can also define pooled command arguments (see ReplayValues).
+export type StoredReplayEvent = ReplayEvent<string | number> & { styleDefinitions?: string[]; valueDefinitions?: unknown[] }
 
 export interface Session extends SessionMetadata {
   events: StoredReplayEvent[]

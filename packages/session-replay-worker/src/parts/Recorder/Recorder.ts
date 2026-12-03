@@ -2,6 +2,7 @@ import type { ReplayStorage } from '../Storage/Storage.ts'
 import type { RecordingOptions, StoredReplayEvent, RecordParams, Session, SessionMetadata, WorkerCommands, RecordingStatus } from '../Types/Types.ts'
 import { bytes, maxEventBytes, maxSessionBytes, version } from '../Protocol/Protocol.ts'
 import { mapMessageStyles } from '../ReplayStylesheets/ReplayStylesheets.ts'
+import { createValuePool, maxReferencedValueBytes } from '../ReplayValues/ReplayValues.ts'
 
 type TimerHandle = ReturnType<typeof globalThis.setTimeout>
 
@@ -70,6 +71,8 @@ export const createRecorder = ({
   const events: StoredReplayEvent[] = []
   const pending: SizedEvent[] = []
   const stylesheetIds = new Map<string, number>()
+  const poolValues = createValuePool()
+  let referencedBytes = 0
   let uploadBatch: SizedEvent[] | undefined
   let size = 0
   let origin = 0
@@ -151,13 +154,18 @@ export const createRecorder = ({
     const sequence = events.length
     const timestamp = Math.max(events.at(-1)?.timestamp || 0, roundTimestamp(now() - origin))
     let event: StoredReplayEvent
+    let pooled: ReturnType<typeof poolValues> | undefined
     switch (type) {
       case 'frame':
         event = { data: { ...data, styles: data.styles.map(intern) }, sequence, timestamp, type }
         break
-      case 'message':
-        event = { data: mapMessageStyles(data, intern), sequence, timestamp, type }
+      case 'message': {
+        // Data arrives sanitized and redacted, so pooling only ever compares redacted values.
+        pooled = poolValues(mapMessageStyles(data, intern))
+        event = { data: pooled.data, sequence, timestamp, type }
+        if (pooled.definitions.length > 0) event.valueDefinitions = pooled.definitions
         break
+      }
       case 'pointermove':
         event = { data, sequence, timestamp, type }
         break
@@ -168,10 +176,14 @@ export const createRecorder = ({
       event.styleDefinitions = [...newStyles.keys()]
     }
     const eventSize = bytes(event)
-    if (eventSize > maxEventBytes || size + eventSize > maxSessionBytes)
+    const eventReferencedBytes = pooled?.referencedBytes || 0
+    // The resolved size is limited too, so every recording can be loaded again.
+    if (eventSize > maxEventBytes || size + eventSize > maxSessionBytes || referencedBytes + eventReferencedBytes > maxReferencedValueBytes)
       throw new Error('Session replay storage limit reached; download this session and start a new one')
     for (const [text, id] of newStyles) stylesheetIds.set(text, id)
+    pooled?.commit()
     size += eventSize
+    referencedBytes += eventReferencedBytes
     events.push(event)
     if (options.upload) pending.push({ event, size: eventSize })
     if (options.local) await queueLocal(event, eventSize)
