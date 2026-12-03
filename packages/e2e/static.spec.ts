@@ -61,6 +61,52 @@ test('opens a pooled recording file with its stylesheet definitions', async ({ p
   await expect(editor).toHaveCSS('color', 'rgb(0, 128, 0)')
 })
 
+const recordedMessage = (sequence: number, method: string, params: unknown[], valueDefinitions?: unknown[]): Record<string, unknown> => ({
+  data: { connection: 1, direction: 'to-renderer', message: { method, params }, renderer: true },
+  sequence,
+  timestamp: sequence * 100,
+  type: 'message',
+  ...(valueDefinitions && { valueDefinitions }),
+})
+
+test('opens a recording file with pooled command arguments', async ({ page }) => {
+  const pooled = [
+    { childCount: 1, className: 'Workbench', id: 'Workbench', type: 4 },
+    { childCount: 1, className: 'Editor', type: 4 },
+    { text: 'Pooled editor', type: 12 },
+  ]
+  const empty = [{ childCount: 0, className: 'Workbench', id: 'Workbench', type: 4 }]
+  const events = [
+    {
+      data: { commandReplay: true, dom: { children: [], tag: 'body' }, styles: [], viewport: [800, 600] },
+      sequence: 0,
+      timestamp: 0,
+      type: 'frame',
+    },
+    recordedMessage(1, 'Viewlet.createFunctionalRoot', ['Layout', 1, true]),
+    recordedMessage(2, 'Viewlet.setDom2', [1, 0], [pooled]),
+    recordedMessage(3, 'Viewlet.appendToBody', [1]),
+    recordedMessage(4, 'Viewlet.setDom2', [1, empty]),
+    recordedMessage(5, 'Viewlet.setDom2', [1, 0]),
+  ]
+  await page.goto('/session-replay-worker/replay/')
+  await page.getByLabel('Open session recording').setInputFiles({
+    buffer: Buffer.from(
+      JSON.stringify({
+        events,
+        version: 3,
+      }),
+    ),
+    mimeType: 'application/json',
+    name: 'pooled-values.json',
+  })
+  const editor = page.locator('.SessionReplaySurface .Editor')
+  const slider = page.getByRole('group', { name: 'Session replay controls' }).getByRole('slider')
+  await slider.focus()
+  await page.keyboard.press('End')
+  await expect(editor).toHaveText('Pooled editor')
+})
+
 test('reports malformed JSON and allows another file to be selected', async ({ page }) => {
   await page.goto('/session-replay-worker/replay/')
   await page.getByLabel('Open session recording').setInputFiles({

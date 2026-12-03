@@ -3,10 +3,14 @@ import type { ReplayNode, SeekResult } from '../../session-replay-worker/src/par
 
 export const name = 'session-replay.settings'
 
-const assertPooledStyles = (session: { events: { styleDefinitions?: string[] }[]; version: number }): void => {
+const assertPooledStyles = (session: { events: { styleDefinitions?: string[]; valueDefinitions?: unknown[] }[]; version: number }): void => {
   const definitions = session.events.flatMap((event) => event.styleDefinitions || [])
-  if (session.version !== 2 || definitions.length === 0 || new Set(definitions).size !== definitions.length) {
+  if (session.version !== 3 || definitions.length === 0 || new Set(definitions).size !== definitions.length) {
     throw new Error('Proxy recording must define each stylesheet text once')
+  }
+  const values = session.events.flatMap((event) => (event.valueDefinitions || []).map((value) => JSON.stringify(value)))
+  if (new Set(values).size !== values.length) {
+    throw new Error('Proxy recording must define each pooled command argument once')
   }
 }
 

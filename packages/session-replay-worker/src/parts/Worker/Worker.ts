@@ -16,6 +16,11 @@ let content: ReturnType<typeof loadContent>
 let queue = Promise.resolve()
 let timer: ReturnType<typeof setInterval> | undefined
 const getStorage = async (): Promise<ReplayStorage> => (storage ||= await createStorage())
+// Reads of local recordings include events the active recorder has buffered but not yet committed.
+const getReadStorage = async (): Promise<ReplayStorage> => {
+  await recorder?.flushLocal()
+  return getStorage()
+}
 let recording = false
 let captureError = ''
 let pending = 0
@@ -45,15 +50,16 @@ const proxies = createProxyRegistry({
   },
   report,
 })
-const view = createSessionReplayView(getStorage)
+const view = createSessionReplayView(getReadStorage)
 const commands: WorkerCommands = {
   export: async () => {
+    await recorder.flushLocal()
     await writes
     return recorder.export()
   },
   flush: () => recorder.flush(),
   async load(source) {
-    content = loadContent(await loadSource(source, getStorage))
+    content = loadContent(await loadSource(source, getReadStorage))
     return { ...content.seek(0), activity: content.activity }
   },
   preview: (timestamp) => content.preview(timestamp),
@@ -72,7 +78,12 @@ const commands: WorkerCommands = {
     if (recorder) throw new Error('Reload the window to start a new command recording')
     recorder = createRecorder({ storage: options.local ? await getStorage() : undefined })
     const id = await recorder.start(options)
-    if (initialFrame) await recorder.record('frame', { ...initialFrame, commandReplay: true })
+    if (initialFrame) {
+      const written = recorder.record('frame', { ...initialFrame, commandReplay: true })
+      // Commit the initial frame without waiting for the local batch timer.
+      void recorder.flushLocal()
+      await written
+    }
     recording = true
     clearInterval(timer)
     timer = setInterval(() => {
@@ -84,6 +95,7 @@ const commands: WorkerCommands = {
   async stop() {
     clearInterval(timer)
     recording = false
+    await recorder?.flushLocal()
     await writes
     await recorder?.flush()
   },
