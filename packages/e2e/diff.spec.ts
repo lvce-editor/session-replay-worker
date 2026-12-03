@@ -22,10 +22,14 @@ test('identical frames reuse DOM nodes and adopted sheets without mutations', as
     return { mutations, sameNode: editor === surface.querySelector('.Editor'), sameSheet: sheet === document.adoptedStyleSheets[0] }
   })
   expect(result).toEqual({ mutations: 0, sameNode: true, sameSheet: true })
-  await expect(page.locator('iframe')).toHaveCount(0)
-  expect(await page.locator('.SessionReplaySurface').evaluate((node) => node.shadowRoot)).toBeNull()
-  await expect(page.locator('.SessionReplaySurface html')).toHaveCount(0)
-  await expect(page.locator('.SessionReplaySurface style, .SessionReplaySurface head')).toHaveCount(0)
+  const targetLocator = page.locator('iframe')
+  await expect(targetLocator).toHaveCount(0)
+  const sessionReplaySurface = await page.locator('.SessionReplaySurface').evaluate((node) => node.shadowRoot)
+  expect(sessionReplaySurface).toBeNull()
+  const sessionReplaySurface2 = page.locator('.SessionReplaySurface html')
+  await expect(sessionReplaySurface2).toHaveCount(0)
+  const sessionReplaySurface3 = page.locator('.SessionReplaySurface style, .SessionReplaySurface head')
+  await expect(sessionReplaySurface3).toHaveCount(0)
 })
 
 test('text edits patch only the text node and keyed siblings survive insertion and removal', async ({ page }) => {
@@ -129,8 +133,10 @@ test('adopts ordinary document CSS and preserves unrelated stylesheets across up
     }
   })
   expect(result).toEqual({ after: 'rgb(4, 5, 6)', before: 'rgb(1, 2, 3)', preserved: true, replaced: true, retained: true, shared: 'rgb(0, 0, 0)' })
-  await expect(page.locator('body')).toHaveCount(1)
-  await expect(page.locator('.SessionReplaySurface body')).toHaveCount(0)
+  const targetLocator2 = page.locator('body')
+  await expect(targetLocator2).toHaveCount(1)
+  const sessionReplaySurface4 = page.locator('.SessionReplaySurface body')
+  await expect(sessionReplaySurface4).toHaveCount(0)
 })
 
 test('escaped CSS URLs and string image sources cannot request external resources', async ({ page }) => {
@@ -152,8 +158,10 @@ test('escaped CSS URLs and string image sources cannot request external resource
     ]
     window.api.renderFrame(document, frame)
   })
-  await expect(page.locator('.SessionReplaySurface')).toBeVisible()
-  await expect(page.locator('.SessionReplaySurface > div')).toHaveCSS('background-image', 'none')
+  const sessionReplaySurface5 = page.locator('.SessionReplaySurface')
+  await expect(sessionReplaySurface5).toBeVisible()
+  const sessionReplaySurface6 = page.locator('.SessionReplaySurface > div')
+  await expect(sessionReplaySurface6).toHaveCSS('background-image', 'none')
   expect(requests).toEqual([])
 })
 
@@ -202,18 +210,25 @@ test('normal root and body CSS preserve replay layout and usable controls', asyn
       workerUrl: '/dist/sessionReplayWorkerMain.js',
     })
   })
-  await expect(page.locator('html')).toHaveCount(1)
-  await expect(page.locator('html')).toHaveClass('RecordedTheme')
-  await expect(page.locator('.SessionReplaySurface .Workspace')).toHaveCSS('height', '720px')
-  await expect(page.locator('.SessionReplaySurface .Workspace')).toHaveCSS('color', 'rgb(12, 34, 56)')
-  await expect(page.locator('body')).toHaveCount(1)
-  await expect(page.locator('.SessionReplaySurface body')).toHaveCount(0)
+  const targetLocator3 = page.locator('html')
+  await expect(targetLocator3).toHaveCount(1)
+  const targetLocator4 = page.locator('html')
+  await expect(targetLocator4).toHaveClass('RecordedTheme')
+  const workspace2 = page.locator('.SessionReplaySurface .Workspace')
+  await expect(workspace2).toHaveCSS('height', '720px')
+  const workspace3 = page.locator('.SessionReplaySurface .Workspace')
+  await expect(workspace3).toHaveCSS('color', 'rgb(12, 34, 56)')
+  const targetLocator5 = page.locator('body')
+  await expect(targetLocator5).toHaveCount(1)
+  const sessionReplaySurface7 = page.locator('.SessionReplaySurface body')
+  await expect(sessionReplaySurface7).toHaveCount(0)
   const controls = page.getByRole('group', { name: 'Session replay controls' })
   await expect(controls.getByRole('button')).toHaveCSS('padding', '0px')
   await expect(controls.getByRole('slider')).toHaveCSS('border-width', '0px')
   await controls.getByRole('button', { exact: true, name: 'Play' }).click()
   await expect(controls.getByRole('slider')).toBeEnabled()
-  await expect(controls.locator('output')).toHaveText('0.0 / 0.0 s')
+  const targetLocator6 = controls.locator('output')
+  await expect(targetLocator6).toHaveText('0.0 / 0.0 s')
 })
 
 test('disposing replay restores the page theme and preserves stylesheets added by the page', async ({ page }) => {

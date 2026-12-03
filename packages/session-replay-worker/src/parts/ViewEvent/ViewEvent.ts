@@ -9,6 +9,8 @@ export interface TimelinePoint {
   x: number
 }
 
+export const playbackSpeeds: readonly number[] = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
+
 export type ViewEvent =
   | { type: 'togglePlay'; now: number }
   | { type: 'tick'; now: number }
@@ -19,4 +21,5 @@ export type ViewEvent =
   | { type: 'pointerUp'; pointerId: number }
   | { type: 'preview'; point: TimelinePoint }
   | { type: 'hidePreview' }
+  | { type: 'setPlaybackSpeed'; speed: number; now: number }
   | { type: 'setPreviewEnabled'; enabled: boolean }

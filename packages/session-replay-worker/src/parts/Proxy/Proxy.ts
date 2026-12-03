@@ -4,7 +4,7 @@ export interface RpcMessage {
   error?: unknown
   id?: number | string
   method?: string
-  params?: any[]
+  params?: unknown[]
   result?: unknown
 }
 

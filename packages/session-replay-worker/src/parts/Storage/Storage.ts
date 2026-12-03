@@ -1,14 +1,16 @@
-import type { ReplayEvent, Session, SessionMetadata } from '../Types/Types.ts'
+import type { StoredReplayEvent, Session, SessionMetadata } from '../Types/Types.ts'
 
 export interface ReplayStorage {
-  /** Adds events to an existing session in one transaction without rewriting its metadata. */
-  append(sessionId: string, events: readonly ReplayEvent[]): Promise<void>
+  /**
+  Adds events to an existing session in one transaction without rewriting its metadata.
+  */
+  append(sessionId: string, events: readonly StoredReplayEvent[]): Promise<void>
   close(): void
   read(id: string): Promise<Session>
-  save(session: SessionMetadata, events: ReplayEvent[]): Promise<void>
+  save(session: SessionMetadata, events: StoredReplayEvent[]): Promise<void>
 }
 
-const withoutSessionId = ({ sessionId, ...event }: ReplayEvent & { sessionId: string }): ReplayEvent => event
+const withoutSessionId = ({ sessionId, ...event }: StoredReplayEvent & { sessionId: string }): StoredReplayEvent => event
 
 const open = (): Promise<IDBDatabase> =>
   new Promise<IDBDatabase>((resolve, reject) => {

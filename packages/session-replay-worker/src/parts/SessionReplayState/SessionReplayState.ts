@@ -9,6 +9,7 @@ export interface SessionReplayState {
   readonly error: string
   readonly frame?: Frame
   readonly origin: number
+  readonly playbackSpeed: number
   readonly playing: boolean
   readonly pointerId?: number
   readonly position: number

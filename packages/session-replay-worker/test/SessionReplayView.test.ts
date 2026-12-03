@@ -61,6 +61,20 @@ test('playing seeks retain playback and reset the origin for the next tick', () 
   expect(initial).toMatchObject({ playing: false, position: 0 })
 })
 
+test('a speed change accounts for elapsed time before applying the new speed', () => {
+  const playing = dispatch(loaded(), { now: 100, type: 'togglePlay' })
+  const fast = dispatch(playing, { now: 125, speed: 2, type: 'setPlaybackSpeed' })
+  expect(fast).toMatchObject({ playbackSpeed: 2, playing: true, position: 25 })
+  const ticked = dispatch(fast, { now: 175, type: 'tick' })
+  expect(ticked.position).toBe(125)
+
+  const backward = dispatch(ticked, { now: 200, offset: -50, type: 'seekBy' })
+  expect(backward.position).toBe(125)
+  expect(dispatch(backward, { now: 210, speed: 0, type: 'setPlaybackSpeed' })).toBe(backward)
+  expect(dispatch(backward, { now: 210, speed: NaN, type: 'setPlaybackSpeed' })).toBe(backward)
+  expect(dispatch(backward, { now: 700, type: 'tick' })).toMatchObject({ playing: false, position: 1000 })
+})
+
 test('pause ignores ticks, reaching the end stops playback, and play restarts it', () => {
   const initial = loaded()
   const playing = dispatch(initial, { now: 0, type: 'togglePlay' })

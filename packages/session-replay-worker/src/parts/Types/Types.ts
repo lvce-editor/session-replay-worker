@@ -11,15 +11,20 @@ export interface ReplayNode {
   value?: string
 }
 
-export interface Frame {
+export type PointerPosition = [x: number, y: number]
+
+export interface Frame<Style = string> {
   commandReplay?: boolean
   documentElement?: { className: string; style: string }
   dom: ReplayNode
-  styles: string[]
+  pointer?: PointerPosition
+  styles: Style[]
   viewport: [number, number]
 }
 
-export type ReplayEvent = { sequence: number; timestamp: number } & ({ type: 'frame'; data: Frame } | { type: 'message'; data: unknown })
+export type ReplayEvent<Style = string> = { sequence: number; timestamp: number } & (
+  { type: 'frame'; data: Frame<Style> } | { type: 'message'; data: unknown } | { type: 'pointermove'; data: PointerPosition }
+)
 
 export interface SessionMetadata {
   createdAt: string
@@ -29,13 +34,17 @@ export interface SessionMetadata {
   version: number
 }
 
+// Each version 2 event contributes definitions before resolving its references.
+export type StoredReplayEvent = ReplayEvent<string | number> & { styleDefinitions?: string[] }
+
 export interface Session extends SessionMetadata {
-  events: ReplayEvent[]
+  events: StoredReplayEvent[]
 }
 
 export interface RecordingOptions {
   endpoint?: string
   local: boolean
+  recordPointerMovement?: boolean
   token?: string
   upload: boolean
 }
@@ -58,7 +67,7 @@ export interface SeekResult {
 
 // Imported recordings are untrusted until validated by the worker.
 export type ReplaySource = { localId: string } | { url: string } | { session: unknown }
-export type RecordParams = [type: 'frame', data: Frame] | [type: 'message', data: unknown]
+export type RecordParams = [type: 'frame', data: Frame] | [type: 'message', data: unknown] | [type: 'pointermove', data: PointerPosition]
 
 export interface WorkerCommands {
   'SessionReplay.create'(uid: number, enabled: boolean, assetBaseUrl?: string): ViewRender
@@ -88,10 +97,14 @@ export interface ReplayClient {
 }
 
 export interface PlayerOptions {
-  /** Same-origin directory containing trusted icons, fonts, file-icons and extension images. */
+  /**
+  Same-origin directory containing trusted icons, fonts, file-icons and extension images.
+  */
   assetBaseUrl?: string | URL
   source: ReplaySource
-  /** Enable timeline hover previews; otherwise use the saved player setting (default true). */
+  /**
+  Enable timeline hover previews; otherwise use the saved player setting (default true).
+  */
   timelinePreviewEnabled?: boolean
   workerUrl: string | URL
 }

@@ -9,7 +9,7 @@ afterEach(() => {
   for (const cleanup of cleanups) cleanup()
   cleanups.length = 0
 })
-const receive = <T = any>(port: MessagePort): Promise<T> =>
+const receive = <T = unknown>(port: MessagePort): Promise<T> =>
   new Promise((resolve) => {
     port.addEventListener('message', ({ data }: MessageEvent<T>) => resolve(data), { once: true })
     port.start()
@@ -46,6 +46,13 @@ test('forwards requests, replies, errors and notifications without rewriting ids
   expect(records.map((entry) => entry.direction)).toEqual(['to-renderer', 'to-renderer', 'from-renderer'])
 })
 
+interface AliasedData {
+  readonly a: Uint8Array
+  readonly b: DataView
+  readonly map: Map<AliasedData, Set<ArrayBuffer>>
+  self?: AliasedData
+}
+
 test('transfers aliased typed arrays, collections and circular data in both directions', async () => {
   const { local, remote } = setup()
   for (const [from, to] of [
@@ -54,11 +61,11 @@ test('transfers aliased typed arrays, collections and circular data in both dire
   ]) {
     const buffer = new ArrayBuffer(4)
     new Uint8Array(buffer).set([1, 2, 3, 4])
-    const value: any = { a: new Uint8Array(buffer), b: new DataView(buffer) }
-    value.map = new Map([[value, new Set([buffer])]])
+    const value: AliasedData = { a: new Uint8Array(buffer), b: new DataView(buffer), map: new Map() }
+    value.map.set(value, new Set([buffer]))
     value.self = value
     expect(getTransferrables(value)).toEqual([buffer])
-    const response = receive(to)
+    const response = receive<AliasedData>(to)
     from.postMessage(value, getTransferrables(value))
     expect(buffer.byteLength).toBe(0)
     const received = await response
@@ -76,7 +83,7 @@ test('recursively proxies transferred direct renderer ports and records them onc
   })
   const { port1, port2 } = new MessageChannel()
   cleanups.push(() => port1.close())
-  const response = receive(remote)
+  const response = receive<{ readonly params: readonly [MessagePort, string, MessagePort] }>(remote)
   local.postMessage({ method: 'HandleMessagePort.handleMessagePort', params: [port2, 'Explorer', port2] }, [port2])
   const result = await response
   const rendererPort = result.params[0]

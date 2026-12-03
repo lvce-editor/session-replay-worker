@@ -37,7 +37,9 @@ export const mountPlayer = async (
     try {
       enabled = view.localStorage.getItem(settingKey) !== 'false'
     } catch {
-      /* Storage may be unavailable in embedded players. */
+      /*
+      Storage may be unavailable in embedded players.
+      */
     }
   }
   container.replaceChildren()
@@ -102,11 +104,13 @@ export const mountPlayer = async (
   const chart = controls.querySelector<SVGSVGElement>('.SessionReplayActivity')!
   const play = controls.querySelector<HTMLButtonElement>('.SessionReplayPlay')!
   const checkbox = controls.querySelector<HTMLInputElement>('[type="checkbox"]')!
+  const speed = controls.querySelector<HTMLSelectElement>('.SessionReplayPlaybackSpeed')!
   const seek = (event: ViewEvent): void => {
     clearTimeout(timer)
     timer = undefined
     void send(event)
   }
+  speed.onchange = (): void => seek({ now: performance.now(), speed: Number(speed.value), type: 'setPlaybackSpeed' })
   play.onclick = (): void => seek({ now: performance.now(), type: 'togglePlay' })
   slider.oninput = (): void => seek({ now: performance.now(), position: Number(slider.value), type: 'seek' })
   const point = (event: PointerEvent): TimelinePoint => {
@@ -152,7 +156,9 @@ export const mountPlayer = async (
       const result = await client.invoke('SessionReplay.dispatch', 1, event, id)
       if (!disposed && generation === previewGeneration) apply(result)
     } catch {
-      /* Preview errors must not interrupt playback. */
+      /*
+      Preview errors must not interrupt playback.
+      */
     } finally {
       previewBusy = false
       if (pendingPreview && !disposed) previewTimer = setTimeout(() => void updatePreview(), 60)
@@ -209,7 +215,9 @@ export const mountPlayer = async (
     try {
       view.localStorage.setItem(settingKey, String(enabled))
     } catch {
-      /* The setting still works without storage. */
+      /*
+      The setting still works without storage.
+      */
     }
   }
   return () => {
