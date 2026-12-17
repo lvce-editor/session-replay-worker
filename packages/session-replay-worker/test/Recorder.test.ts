@@ -99,14 +99,14 @@ test('seeking forwards, backwards, before start and beyond end', () => {
     expect(content.seek(time).frame.dom.children).toEqual([{ text }])
   }
 })
-for (const [name, value] of [
-  ['unknown version', { ...fixture, version: 4 }],
-  ['missing events', { version: 1 }],
-  ['out of order sequence', { events: [{ ...fixture.events[0], sequence: 1 }], version: 1 }],
-  ['invalid time', { events: [{ ...fixture.events[0], timestamp: -1 }], version: 1 }],
-  ['unknown event', { events: [{ ...fixture.events[0], type: 'execute' }], version: 1 }],
+for (const [name, value, message] of [
+  ['unknown version', { ...fixture, version: 4 }, 'Unsupported or oversized session replay'],
+  ['missing events', { version: 1 }, 'Unsupported or oversized session replay'],
+  ['out of order sequence', { events: [{ ...fixture.events[0], sequence: 1 }], version: 1 }, 'Invalid session replay event sequence'],
+  ['invalid time', { events: [{ ...fixture.events[0], timestamp: -1 }], version: 1 }, 'Invalid session replay event sequence'],
+  ['unknown event', { events: [{ ...fixture.events[0], type: 'execute' }], version: 1 }, 'Invalid session replay event sequence'],
 ] as const)
-  test(`rejects ${name}`, () => expect(() => validateSession(value)).toThrow())
+  test(`rejects ${name}`, () => expect(() => validateSession(value)).toThrow(message))
 
 test('local only recording never makes a network request', async () => {
   const storage = createFakeStorage()
@@ -487,7 +487,7 @@ test('pools exact styles from frames and nested renderer commands and preserves 
     await recorder.record('message', data)
   }
   const exported = recorder.export()
-  expect(exported.events.flatMap(({ styleDefinitions }) => styleDefinitions || [])).toEqual([red, blue, patch])
+  expect(exported.events.flatMap(({ styleDefinitions = [] }) => styleDefinitions)).toEqual([red, blue, patch])
   expect(exported.events[0].data).toMatchObject({ styles: [0, 0] })
   expect(exported.events[2].data).toMatchObject({
     message: {

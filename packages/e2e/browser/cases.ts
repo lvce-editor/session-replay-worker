@@ -248,7 +248,7 @@ export const cases: { name: string; run: () => Promise<void> }[] = [
   {
     name: 'missing local recording displays an error',
     run: async () =>
-      withPlayer({ localId: `missing-${crypto.randomUUID()}` }, () => {
+      withPlayer({ localId: 'missing-recording' }, () => {
         check(document.querySelector('output')!.textContent.includes('not found'), 'Missing-recording error was not displayed')
         check(slider().disabled, 'Seek control should be disabled')
       }),

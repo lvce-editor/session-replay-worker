@@ -132,8 +132,8 @@ export const createRecorder = ({
     metadata = {
       createdAt: new Date().toISOString(),
       id: crypto.randomUUID(),
-      platform: navigator?.platform || '',
-      userAgent: navigator?.userAgent || '',
+      platform: navigator.platform || '',
+      userAgent: navigator.userAgent || '',
       version,
     }
     // The metadata row is written once; event batches only write to the events store.
