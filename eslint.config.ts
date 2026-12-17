@@ -6,6 +6,9 @@ export default defineConfig([
   {
     files: ['packages/**/*.ts'],
     rules: {
+      // Recordings, RPC messages and DOM input are validated at runtime after casts, lazily started recorder state is
+      // declared without undefined, and index lookups can miss (no noUncheckedIndexedAccess); the rule reports these guards.
+      '@typescript-eslint/no-unnecessary-condition': 'off',
       // DOM objects, recorder state and Playwright fixtures are intentionally mutable.
       '@typescript-eslint/prefer-readonly-parameter-types': 'off',
       // Promise chains preserve the recorder's shared flush promise and worker queue.
