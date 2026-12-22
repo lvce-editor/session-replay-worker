@@ -47,7 +47,7 @@ test('create and loadContent produce independent view states without browser glo
   expect(initial).toMatchObject({ duration: 0, position: 0, previewEnabled: false })
   expect(initial.content).toBeUndefined()
   expect(next).toMatchObject({ duration: 1000, playing: false, position: 0, previewEnabled: false, uid: 1 })
-  expect(next.frame).toEqual(frame)
+  expect(next.frame).toStrictEqual(frame)
 })
 
 test('playing seeks retain playback and reset the origin for the next tick', () => {
@@ -99,7 +99,7 @@ test('preview has an independent cursor and disabling clears it without changing
   const playing = dispatch(loaded(), { now: 0, type: 'togglePlay' })
   const preview = dispatch(playing, { point: { ...point, x: 210 }, type: 'preview' })
   expect(preview).toMatchObject({ playing: true, position: 0, preview: { position: 1000 } })
-  expect(preview.frame).toEqual(frame)
+  expect(preview.frame).toStrictEqual(frame)
   const disabled = dispatch(preview, { enabled: false, type: 'setPreviewEnabled' })
   expect(disabled.preview).toBeUndefined()
   expect(dispatch(disabled, { point, type: 'preview' })).toBe(disabled)
@@ -110,7 +110,8 @@ test('render produces cloneable virtual DOM, accessible controls, and sanitized 
   const initial = create(1)
   const next = dispatch(loaded(), { now: 0, position: 500, type: 'seek' })
   const result = render(initial, next)
-  expect(structuredClone(result)).toEqual(result)
+  // structuredClone throws for values that cannot be posted. The clone comes from another realm in Jest, so compare the serialized form
+  expect(JSON.stringify(structuredClone(result))).toBe(JSON.stringify(result))
   expect(find(result.dom, 'SessionReplayPlay')?.attrs).toMatchObject({ 'aria-label': 'Play' })
   expect(find(result.dom, 'SessionReplayPosition')).toMatchObject({
     attrs: { 'aria-valuetext': '0.5 / 1.0 s', style: '--replay-progress:50%' },

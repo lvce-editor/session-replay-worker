@@ -37,13 +37,13 @@ test('forwards requests, replies, errors and notifications without rewriting ids
   ]) {
     const result = receive(remote)
     local.postMessage(message)
-    expect(await result).toEqual(message)
+    expect(await result).toStrictEqual(message)
   }
   const error = { error: { code: 4, message: 'failure' }, id: 17 }
   const response = receive(local)
   remote.postMessage(error)
-  expect(await response).toEqual(error)
-  expect(records.map((entry) => entry.direction)).toEqual(['to-renderer', 'to-renderer', 'from-renderer'])
+  expect(await response).toStrictEqual(error)
+  expect(records.map((entry) => entry.direction)).toStrictEqual(['to-renderer', 'to-renderer', 'from-renderer'])
 })
 
 interface AliasedData {
@@ -64,15 +64,15 @@ test('transfers aliased typed arrays, collections and circular data in both dire
     const value: AliasedData = { a: new Uint8Array(buffer), b: new DataView(buffer), map: new Map() }
     value.map.set(value, new Set([buffer]))
     value.self = value
-    expect(getTransferrables(value)).toEqual([buffer])
+    expect(getTransferrables(value)).toStrictEqual([buffer])
     const response = receive<AliasedData>(to)
     from.postMessage(value, getTransferrables(value))
     expect(buffer.byteLength).toBe(0)
     const received = await response
-    expect([...received.a]).toEqual([1, 2, 3, 4])
+    expect([...received.a]).toStrictEqual([1, 2, 3, 4])
     expect(received.a.buffer).toBe(received.b.buffer)
     expect(received.self).toBe(received)
-    expect(received.map.get(received)).toEqual(new Set([received.a.buffer]))
+    expect(received.map.get(received)).toStrictEqual(new Set([received.a.buffer]))
   }
 })
 
@@ -91,10 +91,10 @@ test('recursively proxies transferred direct renderer ports and records them onc
   cleanups.push(() => rendererPort.close())
   const rendered = receive(rendererPort)
   port1.postMessage({ id: 1, method: 'Viewlet.queueCommands', params: [4, []] })
-  expect(await rendered).toEqual({ id: 1, method: 'Viewlet.queueCommands', params: [4, []] })
+  expect(await rendered).toStrictEqual({ id: 1, method: 'Viewlet.queueCommands', params: [4, []] })
   const acknowledged = receive(port1)
   rendererPort.postMessage({ id: 1, result: 12 })
-  expect(await acknowledged).toEqual({ id: 1, result: 12 })
+  expect(await acknowledged).toStrictEqual({ id: 1, result: 12 })
   expect(records.filter((entry) => entry.message.method === 'Viewlet.queueCommands')).toHaveLength(1)
   expect(records.at(-1)?.renderer).toBe(true)
   expect(records.at(-1)?.connection).not.toBe(records[0].connection)
@@ -108,13 +108,13 @@ test('recording failures and excluded replay exports do not block forwarding', a
   })
   const first = receive(remote)
   local.postMessage({ id: 1, method: 'test' })
-  expect(await first).toEqual({ id: 1, method: 'test' })
+  expect(await first).toStrictEqual({ id: 1, method: 'test' })
   const request = receive(remote)
   local.postMessage({ id: 2, method: 'SessionReplay.getSession' })
   await request
   const response = receive(local)
   remote.postMessage({ id: 2, result: { events: [] } })
-  expect(await response).toEqual({ id: 2, result: { events: [] } })
+  expect(await response).toStrictEqual({ id: 2, result: { events: [] } })
   expect(recorded).toHaveLength(1)
 })
 
@@ -133,8 +133,8 @@ test('redacts virtual password fields, masked descendants and subsequent propert
     ],
   }
   expect(JSON.stringify(serialize(initial))).not.toMatch(/password-value|private-text/)
-  expect(initial.params[1]).toEqual(expect.arrayContaining([expect.objectContaining({ value: 'password-value' })]))
-  expect(serialize({ method: 'Viewlet.setValueByName', params: [1, 'password', 'new-private-value'] })).toEqual({
+  expect(initial.params[1]).toStrictEqual(expect.arrayContaining([expect.objectContaining({ value: 'password-value' })]))
+  expect(serialize({ method: 'Viewlet.setValueByName', params: [1, 'password', 'new-private-value'] })).toStrictEqual({
     method: 'Viewlet.setValueByName',
     params: [1, 'password', '[redacted]'],
   })
@@ -146,7 +146,7 @@ test('redacts virtual password fields, masked descendants and subsequent propert
 test('preserves repeated virtual DOM objects in recorded command data', () => {
   const serialize = createMessageSerializer()
   const text = { text: 'repeated', type: 12 }
-  expect(serialize([text, text])).toEqual([text, text])
+  expect(serialize([text, text])).toStrictEqual([text, text])
 })
 
 test('masked and ignored virtual nodes do not retain attribute or textContent secrets', () => {
@@ -158,7 +158,7 @@ test('masked and ignored virtual nodes do not retain attribute or textContent se
     ]
     const result = serialize({ method: 'Viewlet.setDom2', params: [1, nodes] })
     expect(JSON.stringify(result)).not.toContain('private-')
-    expect(result).toEqual({
+    expect(result).toStrictEqual({
       method: 'Viewlet.setDom2',
       params: [
         1,
@@ -190,5 +190,5 @@ test('excluded replies preserve id types and are consumed only once', async () =
     remote.postMessage({ id, result: 'reply' })
     await response
   }
-  expect(recorded.map((entry) => entry.message)).toEqual([{ id: 1, result: 'reply' }])
+  expect(recorded.map((entry) => entry.message)).toStrictEqual([{ id: 1, result: 'reply' }])
 })

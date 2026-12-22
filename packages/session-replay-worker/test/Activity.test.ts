@@ -13,17 +13,17 @@ test('activity preserves idle gaps and counts both frame and worker events', () 
     { data: {}, sequence: 2, timestamp: 300, type: 'message' },
     { data: {}, sequence: 3, timestamp: 1000, type: 'message' },
   ])
-  expect(content.activity).toEqual([0, 2, 0, 1])
+  expect(content.activity).toStrictEqual([0, 2, 0, 1])
   expect(content.seek(0).duration).toBe(1000)
   expect(content.seek(1000)).not.toHaveProperty('activity')
 })
 
 test('a snapshot without elapsed time has a flat chart', () => {
-  expect(load([initial]).activity).toEqual([0])
+  expect(load([initial]).activity).toStrictEqual([0])
 })
 
 test('a delayed initial snapshot does not count as activity', () => {
-  expect(load([{ ...initial, timestamp: 1000 }]).activity).toEqual([0, 0, 0, 0])
+  expect(load([{ ...initial, timestamp: 1000 }]).activity).toStrictEqual([0, 0, 0, 0])
 })
 
 test('activity includes the exact endpoint and stays bounded for long sessions', () => {
@@ -34,5 +34,5 @@ test('activity includes the exact endpoint and stays bounded for long sessions',
 })
 
 test('sub-millisecond recordings still have a finite activity bucket', () => {
-  expect(load([initial, { data: {}, sequence: 1, timestamp: 0.1, type: 'message' }]).activity).toEqual([1])
+  expect(load([initial, { data: {}, sequence: 1, timestamp: 0.1, type: 'message' }]).activity).toStrictEqual([1])
 })

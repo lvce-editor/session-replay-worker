@@ -46,15 +46,15 @@ test.each(['Viewlet.setDom2', 'Viewlet.setPatches', 'Viewlet.setTreePatches'])(
       ]),
     )
     const incomplete = content.seek(400).frame
-    expect(incomplete.dom.children?.[0]).toEqual({
+    expect(incomplete.dom.children?.[0]).toStrictEqual({
       attrs: { class: 'Editor' },
       children: [{ attrs: {}, children: [], tag: 'div' }],
       tag: 'div',
     })
-    expect(content.seek(500).frame.dom.children?.[0].children?.[0].children).toEqual([{ text: 'continued' }])
-    expect(content.seek(300).frame.dom.children?.[0].children).toEqual([{ text: 'before' }])
-    expect(content.seek(400).frame).toEqual(incomplete)
-    expect(content.preview(500).frame).toEqual(content.seek(500).frame)
+    expect(content.seek(500).frame.dom.children?.[0].children?.[0].children).toStrictEqual([{ text: 'continued' }])
+    expect(content.seek(300).frame.dom.children?.[0].children).toStrictEqual([{ text: 'before' }])
+    expect(content.seek(400).frame).toStrictEqual(incomplete)
+    expect(content.preview(500).frame).toStrictEqual(content.seek(500).frame)
   },
 )
 
@@ -70,12 +70,12 @@ test('rebuilds command recordings and seeks backwards through tree patches, styl
       message('Viewlet.dispose', 1),
     ]),
   )
-  expect(content.seek(300).frame.dom.children?.[0].children).toEqual([{ text: 'before' }])
-  expect(content.seek(500).frame.dom.children?.[0].children).toEqual([{ text: 'after' }])
-  expect(content.seek(500).frame.styles).toEqual(['.Editor{color:red}'])
-  expect(content.seek(600).frame.dom.children).toEqual([])
-  expect(content.seek(350).frame.dom.children?.[0].children).toEqual([{ text: 'before' }])
-  expect(content.seek(0).frame.dom.children).toEqual([])
+  expect(content.seek(300).frame.dom.children?.[0].children).toStrictEqual([{ text: 'before' }])
+  expect(content.seek(500).frame.dom.children?.[0].children).toStrictEqual([{ text: 'after' }])
+  expect(content.seek(500).frame.styles).toStrictEqual(['.Editor{color:red}'])
+  expect(content.seek(600).frame.dom.children).toStrictEqual([])
+  expect(content.seek(350).frame.dom.children?.[0].children).toStrictEqual([{ text: 'before' }])
+  expect(content.seek(0).frame.dom.children).toStrictEqual([])
 })
 
 test('correlates direct-worker queue replies and renders only committed transactions', () => {
@@ -93,9 +93,9 @@ test('correlates direct-worker queue replies and renders only committed transact
       message('Viewlet.sendMultiple', [['Viewlet.commitPending', 1, 91]]),
     ]),
   )
-  expect(content.seek(500).frame.dom.children?.[0].children).toEqual([{ text: 'before' }])
-  expect(content.seek(600).frame.dom.children?.[0].children).toEqual([{ text: 'committed' }])
-  expect(content.seek(500).frame.dom.children?.[0].children).toEqual([{ text: 'before' }])
+  expect(content.seek(500).frame.dom.children?.[0].children).toStrictEqual([{ text: 'before' }])
+  expect(content.seek(600).frame.dom.children?.[0].children).toStrictEqual([{ text: 'committed' }])
+  expect(content.seek(500).frame.dom.children?.[0].children).toStrictEqual([{ text: 'before' }])
 })
 
 test('replaces component references and keeps later patches attached to their current root', () => {
@@ -117,7 +117,7 @@ test('replaces component references and keeps later patches attached to their cu
       ]),
     ]),
   )
-  expect(content.seek(800).frame.dom.children?.[0].children?.[0].children).toEqual([{ text: 'latest' }])
+  expect(content.seek(800).frame.dom.children?.[0].children?.[0].children).toStrictEqual([{ text: 'latest' }])
 })
 
 test('restores input properties, empty child lists and patched CSS', () => {
@@ -135,8 +135,8 @@ test('restores input properties, empty child lists and patched CSS', () => {
     ]),
   )
   expect(content.seek(500).frame.dom.children?.[0].children?.[0].value).toBe('edited')
-  expect(content.seek(700).frame.styles).toEqual(['aXYZc'])
-  expect(content.seek(800).frame.dom.children?.[0].children).toEqual([])
+  expect(content.seek(700).frame.styles).toStrictEqual(['aXYZc'])
+  expect(content.seek(800).frame.dom.children?.[0].children).toStrictEqual([])
 })
 
 test('ignores arbitrary application commands and diagnostic worker messages', () => {
@@ -177,10 +177,10 @@ test('compact navigation patches keep editor references attached while updating 
   )
   const main = content.seek(800).frame.dom.children?.[0]
   expect(main?.attrs?.class).toBe('Main')
-  expect(main?.children?.[0].children).toEqual([{ text: 'updated tab' }])
-  expect(main?.children?.[1].children).toEqual([{ text: 'editor edit' }])
+  expect(main?.children?.[0].children).toStrictEqual([{ text: 'updated tab' }])
+  expect(main?.children?.[1].children).toStrictEqual([{ text: 'editor edit' }])
   expect(main?.children?.[1].attrs?.style).toBe('translate:20px 0px')
-  expect(content.seek(600).frame.dom.children?.[0].children?.[1].children).toEqual([{ text: 'before' }])
+  expect(content.seek(600).frame.dom.children?.[0].children?.[1].children).toStrictEqual([{ text: 'before' }])
 })
 
 test('compact navigation can append a referenced view through a placeholder', () => {
@@ -196,7 +196,7 @@ test('compact navigation can append a referenced view through a placeholder', ()
       ]),
     ]),
   )
-  expect(content.seek(700).frame.dom.children?.[0].children?.[0].children).toEqual([{ text: 'before' }])
+  expect(content.seek(700).frame.dom.children?.[0].children?.[0].children).toStrictEqual([{ text: 'before' }])
 })
 
 test('preserves stylesheet insertion order and distinct numeric, string and prototype-like ids', () => {
@@ -212,8 +212,8 @@ test('preserves stylesheet insertion order and distinct numeric, string and prot
       message('Viewlet.patchCss', '__proto__', 0, 5, 'safe-'),
     ]),
   )
-  expect(content.seek(500).frame.styles).toEqual(['updated', 'second', 'string', 'prototype'])
-  expect(content.seek(800).frame.styles).toEqual(['updated', 'string', 'safe-type', 'reinserted'])
+  expect(content.seek(500).frame.styles).toStrictEqual(['updated', 'second', 'string', 'prototype'])
+  expect(content.seek(800).frame.styles).toStrictEqual(['updated', 'string', 'safe-type', 'reinserted'])
 })
 
 test('commits transactions in arrival order even when transaction ids decrease', () => {
@@ -234,8 +234,8 @@ test('commits transactions in arrival order even when transaction ids decrease',
     },
   ])
   const content = loadContent(session([...setup, ...queued, message('Viewlet.commitPending', 1, 2), message('Viewlet.commitPending', 1, 90)]))
-  expect(content.seek(800).frame.dom.children?.[0].children).toEqual([{ text: 'before' }])
-  expect(content.seek(900).frame.dom.children?.[0].children).toEqual([{ text: '2' }])
+  expect(content.seek(800).frame.dom.children?.[0].children).toStrictEqual([{ text: 'before' }])
+  expect(content.seek(900).frame.dom.children?.[0].children).toStrictEqual([{ text: '2' }])
 })
 
 test('preview cursor seeks independently while playback continues through commands', () => {
@@ -251,11 +251,11 @@ test('preview cursor seeks independently while playback continues through comman
     ]),
   )
   const playing = content.seek(300)
-  expect(content.preview(500).frame.dom.children?.[0].children).toEqual([{ text: 'after' }])
-  expect(playing.frame.dom.children?.[0].children).toEqual([{ text: 'before' }])
-  expect(content.seek(400).frame.dom.children?.[0].children).toEqual([{ text: 'before' }])
-  expect(content.preview(0).frame.dom.children).toEqual([])
-  expect(content.seek(500).frame.dom.children?.[0].children).toEqual([{ text: 'after' }])
-  expect(content.preview(600).frame.dom.children).toEqual([])
-  expect(content.seek(300).frame.dom.children?.[0].children).toEqual([{ text: 'before' }])
+  expect(content.preview(500).frame.dom.children?.[0].children).toStrictEqual([{ text: 'after' }])
+  expect(playing.frame.dom.children?.[0].children).toStrictEqual([{ text: 'before' }])
+  expect(content.seek(400).frame.dom.children?.[0].children).toStrictEqual([{ text: 'before' }])
+  expect(content.preview(0).frame.dom.children).toStrictEqual([])
+  expect(content.seek(500).frame.dom.children?.[0].children).toStrictEqual([{ text: 'after' }])
+  expect(content.preview(600).frame.dom.children).toStrictEqual([])
+  expect(content.seek(300).frame.dom.children?.[0].children).toStrictEqual([{ text: 'before' }])
 })
