@@ -74,24 +74,24 @@ test('pools large repeated command arguments behind the first definition', async
   const original = structuredClone(messages)
   const session = await record(messages)
   expect(session.version).toBe(3)
-  expect(session.events.map((event) => event.valueDefinitions)).toEqual([undefined, [titleBar], [listeners], undefined, undefined])
-  expect(messageParams(session, 1)).toEqual([
+  expect(session.events.map((event) => event.valueDefinitions)).toStrictEqual([undefined, [titleBar], [listeners], undefined, undefined])
+  expect(messageParams(session, 1)).toStrictEqual([
     7,
     [
       ['Viewlet.setDom2', 7, 0],
       ['Viewlet.setDom2', 8, small],
     ],
   ])
-  expect(messageParams(session, 2)).toEqual([
+  expect(messageParams(session, 2)).toStrictEqual([
     [
       ['Viewlet.registerEventListeners', 7, 1, 1],
       ['Viewlet.executeCommands', [['Viewlet.registerOutsideEventListeners', 7, 2, 1]]],
     ],
   ])
-  expect(messageParams(session, 3)).toEqual([7, [['Viewlet.setDom2', 7, 0]]])
-  expect(messageParams(session, 4)).toEqual([7, 0])
+  expect(messageParams(session, 3)).toStrictEqual([7, [['Viewlet.setDom2', 7, 0]]])
+  expect(messageParams(session, 4)).toStrictEqual([7, 0])
   // Recording never mutates the caller's messages.
-  expect(messages).toEqual(original)
+  expect(messages).toStrictEqual(original)
   expect(JSON.stringify(session).length).toBeLessThan(JSON.stringify(original).length)
 })
 
@@ -106,12 +106,12 @@ test('round trips through JSON export to the original messages', async () => {
     toRenderer({ method: 'Viewlet.registerOutsideEventListeners', params: [7, 2, listeners] }),
   ]
   const exported = throughJson(await record(messages))
-  expect(exported.events[4].valueDefinitions).toEqual([0])
+  expect(exported.events[4].valueDefinitions).toStrictEqual([0])
   expect(
     validateSession(exported)
       .events.slice(1)
       .map((event) => event.data),
-  ).toEqual(messages)
+  ).toStrictEqual(messages)
 })
 
 test('playback of a pooled recording matches the same recording stored inline', async () => {
@@ -135,7 +135,7 @@ test('playback of a pooled recording matches the same recording stored inline', 
     version: 1,
   })
   for (const time of [0, 10, 30, 40, 50, 20, 50]) {
-    expect(pooled.seek(time)).toEqual(inline.seek(time))
+    expect(pooled.seek(time)).toStrictEqual(inline.seek(time))
   }
   expect(JSON.stringify(pooled.seek(50).frame.dom)).toContain('MenuItem a-0')
 })
@@ -144,7 +144,7 @@ test('keeps values below the threshold inline', async () => {
   const value = [{ text: 'x'.repeat(minPooledValueBytes - 30), type: 12 }]
   const session = await record([queue(1, [['Viewlet.setDom2', 7, value]]), queue(2, [['Viewlet.setDom2', 7, value]])])
   expect(session.events.some((event) => event.valueDefinitions)).toBe(false)
-  expect(messageParams(session, 2)).toEqual([7, [['Viewlet.setDom2', 7, value]]])
+  expect(messageParams(session, 2)).toStrictEqual([7, [['Viewlet.setDom2', 7, value]]])
 })
 
 test('pools only after redaction, so secrets never reach definitions', async () => {
@@ -159,7 +159,7 @@ test('pools only after redaction, so secrets never reach definitions', async () 
   // Both messages are identical after redaction, so the second one is a reference.
   expect(session.events[1].valueDefinitions).toHaveLength(1)
   expect(JSON.stringify(session.events[1].valueDefinitions)).toContain('[redacted]')
-  expect(messageParams(session, 2)).toEqual([7, [['Viewlet.setDom2', 7, 0]]])
+  expect(messageParams(session, 2)).toStrictEqual([7, [['Viewlet.setDom2', 7, 0]]])
 })
 
 test('a rejected event does not publish its value definitions', async () => {
@@ -173,8 +173,8 @@ test('a rejected event does not publish its value definitions', async () => {
   await expect(recorder.record('message', oversized)).rejects.toThrow(/limit/)
   await recorder.record('message', queue(2, [['Viewlet.setDom2', 7, large]]))
   const [event] = recorder.export().events
-  expect(event.valueDefinitions).toEqual([large])
-  expect(validateSession(recorder.export()).events[0].data).toEqual(queue(2, [['Viewlet.setDom2', 7, large]]))
+  expect(event.valueDefinitions).toStrictEqual([large])
+  expect(validateSession(recorder.export()).events[0].data).toStrictEqual(queue(2, [['Viewlet.setDom2', 7, large]]))
 })
 
 test('the recorder stops before references expand beyond the resolved limit', async () => {
@@ -209,7 +209,7 @@ const session = (version: number, events: Record<string, unknown>[]): Record<str
 
 test.each([1, 2])('version %i sessions do not resolve value references', (version) => {
   const data = toRenderer({ method: 'Viewlet.setDom2', params: [7, 0] })
-  expect(validateSession(session(version, [{ data }])).events[1].data).toEqual(data)
+  expect(validateSession(session(version, [{ data }])).events[1].data).toStrictEqual(data)
   expect(() => validateSession(session(version, [{ data, valueDefinitions: [dom('a')] }]))).toThrow('Invalid replay value definitions')
 })
 
@@ -237,7 +237,7 @@ for (const [name, events, error] of [
 test('accepts a reference to a definition in the same event', () => {
   const value = dom('a')
   const data = toRenderer({ method: 'Viewlet.setDom2', params: [7, 0] })
-  expect(validateSession(session(3, [{ data, valueDefinitions: [value] }])).events[1].data).toEqual(
+  expect(validateSession(session(3, [{ data, valueDefinitions: [value] }])).events[1].data).toStrictEqual(
     toRenderer({ method: 'Viewlet.setDom2', params: [7, value] }),
   )
 })

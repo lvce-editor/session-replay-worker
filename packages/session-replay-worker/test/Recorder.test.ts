@@ -96,7 +96,7 @@ test('seeking forwards, backwards, before start and beyond end', () => {
     [10, 'first'],
     [-100, 'first'],
   ] as const) {
-    expect(content.seek(time).frame.dom.children).toEqual([{ text }])
+    expect(content.seek(time).frame.dom.children).toStrictEqual([{ text }])
   }
 })
 for (const [name, value, message] of [
@@ -122,7 +122,7 @@ test('local only recording never makes a network request', async () => {
   await recorder.flush()
   await recorded
   expect(storage.saved).toHaveLength(1)
-  expect(storage.appended).toEqual([[0]])
+  expect(storage.appended).toStrictEqual([[0]])
   expect(recorder.export().events[0].sequence).toBe(0)
 })
 
@@ -150,9 +150,9 @@ test('upload-only does not touch IndexedDB and retries exactly the same failed b
   expect(recorder.status().pending).toBe(1)
   await recorder.record('frame', { ...frame('later'), styles: ['body { color: green }'] })
   await recorder.flush()
-  expect(requests[1]).toEqual(requests[2])
+  expect(requests[1]).toStrictEqual(requests[2])
   expect(requests[1].body).toMatchObject({ events: [{ data: { styles: [0] }, styleDefinitions: ['body { color: green }'] }] })
-  expect(requests[3].body).toEqual({
+  expect(requests[3].body).toStrictEqual({
     events: [{ data: { ...frame('later'), styles: [0] }, sequence: 1, timestamp: 0, type: 'frame' }],
     uploadToken: 'write-secret',
   })
@@ -183,7 +183,7 @@ test('concurrent flushes share one request and events arriving during upload are
   await recorder.record('frame', frame('second'))
   release()
   await flush
-  expect(batches.map((batch) => batch.map((event) => event.sequence))).toEqual([[0], [1]])
+  expect(batches.map((batch) => batch.map((event) => event.sequence))).toStrictEqual([[0], [1]])
 })
 
 test('oversized event is rejected without consuming a sequence', async () => {
@@ -231,7 +231,7 @@ test('rounds timestamps to 0.1 ms and keeps them monotonic', async () => {
   const recorder = createRecorder({ now: () => times.shift()!, storage: undefined })
   await recorder.start({ local: false, upload: false })
   for (let index = 0; index < 4; index++) await recorder.record('message', index)
-  expect(recorder.export().events.map((event) => event.timestamp)).toEqual([79.9, 79.9, 80, 123.5])
+  expect(recorder.export().events.map((event) => event.timestamp)).toStrictEqual([79.9, 79.9, 80, 123.5])
 })
 
 test('loads version 1 sessions with unrounded timestamps', () => {
@@ -242,8 +242,8 @@ test('loads version 1 sessions with unrounded timestamps', () => {
     ],
     version: 1,
   })
-  expect(content.seek(79.9).frame.dom.children).toEqual([{ text: 'first' }])
-  expect(content.seek(79.935).frame.dom.children).toEqual([{ text: 'last' }])
+  expect(content.seek(79.9).frame.dom.children).toStrictEqual([{ text: 'first' }])
+  expect(content.seek(79.935).frame.dom.children).toStrictEqual([{ text: 'last' }])
 })
 
 test('gzips upload bodies and sends Content-Encoding', async () => {
@@ -265,7 +265,7 @@ test('gzips upload bodies and sends Content-Encoding', async () => {
     expect(headers.get('Content-Type')).toBe('application/json')
     expect(headers.get('Authorization')).toBe('Bearer secret')
   }
-  expect(requests[1].body).toEqual({ events: [recorder.export().events[0]], uploadToken: 'token' })
+  expect(requests[1].body).toStrictEqual({ events: [recorder.export().events[0]], uploadToken: 'token' })
 })
 
 test('uses gzip by default when CompressionStream is available', async () => {
@@ -282,7 +282,7 @@ test('uses gzip by default when CompressionStream is available', async () => {
   await recorder.start({ endpoint: 'https://backend.test/session-replay', local: false, upload: true })
   await recorder.record('frame', frame('default'))
   await recorder.flush()
-  expect(encodings).toEqual(['gzip', 'gzip'])
+  expect(encodings).toStrictEqual(['gzip', 'gzip'])
 })
 
 test('falls back to uncompressed JSON without CompressionStream', async () => {
@@ -317,12 +317,12 @@ test('upload batches are limited by event count and uncompressed size', async ()
   await recorder.start({ endpoint: 'https://backend.test/session-replay', local: false, upload: true })
   for (let index = 0; index < 260; index++) await recorder.record('message', index)
   await recorder.flush()
-  expect(batches.map((batch) => batch.length)).toEqual([250, 10])
+  expect(batches.map((batch) => batch.length)).toStrictEqual([250, 10])
   batches.length = 0
   // Repetitive data compresses well, but each batch must stay below 800 KB before compression.
   for (let index = 0; index < 5; index++) await recorder.record('message', 'x'.repeat(300_000))
   await recorder.flush()
-  expect(batches).toEqual([[260, 261], [262, 263], [264]])
+  expect(batches).toStrictEqual([[260, 261], [262, 263], [264]])
 })
 
 test('buffers local events into one transaction per batch without rewriting metadata', async () => {
@@ -332,13 +332,13 @@ test('buffers local events into one transaction per batch without rewriting meta
   await recorder.start({ local: true, upload: false })
   const writes = [recorder.record('frame', frame('a')), recorder.record('message', 1), recorder.record('message', 2)]
   await Promise.resolve()
-  expect(storage.appended).toEqual([])
+  expect(storage.appended).toStrictEqual([])
   expect(timers.size).toBe(1)
-  expect(timers.delays).toEqual([localBatchDelay])
+  expect(timers.delays).toStrictEqual([localBatchDelay])
   expect(recorder.status().saved).toBe(0)
   timers.run()
   await Promise.all(writes)
-  expect(storage.appended).toEqual([[0, 1, 2]])
+  expect(storage.appended).toStrictEqual([[0, 1, 2]])
   expect(storage.saved).toHaveLength(1)
   expect(recorder.status().saved).toBe(3)
 })
@@ -357,7 +357,7 @@ test('writes a local batch as soon as it reaches the event threshold', async () 
   await recorder.flush()
   await Promise.all(writes)
   expect(timers.size).toBe(0)
-  expect(storage.appended.flat()).toEqual(Array.from({ length: maxLocalBatchEvents + 1 }, (_, index) => index))
+  expect(storage.appended.flat()).toStrictEqual(Array.from({ length: maxLocalBatchEvents + 1 }, (_, index) => index))
   expect(recorder.status().saved).toBe(maxLocalBatchEvents + 1)
 })
 
@@ -370,7 +370,7 @@ test('writes a local batch as soon as it reaches the size threshold', async () =
   expect(timers.size).toBe(1)
   const second = recorder.record('message', 'y'.repeat(600_000))
   await Promise.all([first, second])
-  expect(storage.appended).toEqual([[0, 1]])
+  expect(storage.appended).toStrictEqual([[0, 1]])
   expect(timers.size).toBe(0)
 })
 
@@ -402,7 +402,7 @@ test('flush waits for buffered and in-flight local writes in order', async () =>
   gates[1].resolve()
   await flush
   await second
-  expect(storage.appended).toEqual([[0], [1]])
+  expect(storage.appended).toStrictEqual([[0], [1]])
   expect(recorder.status().saved).toBe(2)
 })
 
@@ -421,7 +421,7 @@ test('local storage errors reject the affected records and stop later local writ
   const later = recorder.record('message', 2)
   await recorder.flush()
   await expect(later).rejects.toThrow('QuotaExceededError')
-  expect(storage.appended).toEqual([])
+  expect(storage.appended).toStrictEqual([])
   expect(recorder.status()).toMatchObject({ events: 3, saved: 0 })
 })
 
@@ -435,18 +435,18 @@ test.each([false, true])('seeks through pointer moves in a recording with comman
     version: 1,
   })
   expect(session.seek(49).frame.pointer).toBeUndefined()
-  expect(session.seek(50).frame.pointer).toEqual([12, 34])
-  expect(session.preview(100).frame.pointer).toEqual([56, 78])
-  expect(session.seek(75).frame.pointer).toEqual([12, 34])
+  expect(session.seek(50).frame.pointer).toStrictEqual([12, 34])
+  expect(session.preview(100).frame.pointer).toStrictEqual([56, 78])
+  expect(session.seek(75).frame.pointer).toStrictEqual([12, 34])
   expect(session.seek(0).frame.pointer).toBeUndefined()
-  expect(session.activity).toEqual([0])
+  expect(session.activity).toStrictEqual([0])
 })
 
 test.each([undefined, true, false])('applies the pointer recording option %s', async (recordPointerMovement) => {
   const recorder = createRecorder({})
   await recorder.start({ local: false, recordPointerMovement, upload: false })
   await recorder.record('pointermove', [12, 34])
-  expect(recorder.export().events.map(({ data }) => data)).toEqual(recordPointerMovement === false ? [] : [[12, 34]])
+  expect(recorder.export().events.map(({ data }) => data)).toStrictEqual(recordPointerMovement === false ? [] : [[12, 34]])
 })
 
 test('pools exact styles from frames and nested renderer commands and preserves cascade order while seeking', async () => {
@@ -487,7 +487,7 @@ test('pools exact styles from frames and nested renderer commands and preserves 
     await recorder.record('message', data)
   }
   const exported = recorder.export()
-  expect(exported.events.flatMap(({ styleDefinitions = [] }) => styleDefinitions)).toEqual([red, blue, patch])
+  expect(exported.events.flatMap(({ styleDefinitions = [] }) => styleDefinitions)).toStrictEqual([red, blue, patch])
   expect(exported.events[0].data).toMatchObject({ styles: [0, 0] })
   expect(exported.events[2].data).toMatchObject({
     message: {
@@ -507,8 +507,8 @@ test('pools exact styles from frames and nested renderer commands and preserves 
   expect(exported.events[3].data).toMatchObject({
     message: { params: [1, [['Viewlet.setCss', 1, 0]]] },
   })
-  expect(initial.styles).toEqual([red, red])
-  expect(messages[0].message.params).toEqual([1, red])
+  expect(initial.styles).toStrictEqual([red, red])
+  expect(messages[0].message.params).toStrictEqual([1, red])
 
   const json = JSON.stringify(exported)
   const pooled = loadContent(JSON.parse(json))
@@ -532,11 +532,11 @@ test('pools exact styles from frames and nested renderer commands and preserves 
     [0, [red, red]],
     [700, [red, red, green]],
   ] as const) {
-    expect(pooled.seek(time).frame.styles).toEqual(styles)
-    expect(legacy.seek(time)).toEqual(pooled.seek(time))
+    expect(pooled.seek(time).frame.styles).toStrictEqual(styles)
+    expect(legacy.seek(time)).toStrictEqual(pooled.seek(time))
   }
-  expect(pooled.preview(800)).toEqual(legacy.preview(800))
-  expect(pooled.preview(100)).toEqual(legacy.preview(100))
+  expect(pooled.preview(800)).toStrictEqual(legacy.preview(800))
+  expect(pooled.preview(100)).toStrictEqual(legacy.preview(100))
 })
 
 test('rejects a stylesheet reference whose definition has not arrived', () => {
@@ -551,7 +551,7 @@ test('a rejected event does not publish its definitions or consume stylesheet ID
   const oversized = { ...frame('x'.repeat(750_000)), styles: ['body {}'] }
   await expect(recorder.record('frame', oversized)).rejects.toThrow(/limit/)
   await recorder.record('frame', { ...frame('small'), styles: ['body {}'] })
-  expect(recorder.export().events).toEqual([
+  expect(recorder.export().events).toStrictEqual([
     { data: { ...frame('small'), styles: [0] }, sequence: 0, styleDefinitions: ['body {}'], timestamp: 0, type: 'frame' },
   ])
 })
@@ -573,6 +573,6 @@ test('failed local writes leave a playable prefix even when subsequent events re
   await recorder.flushLocal()
   await expect(failed).rejects.toThrow('Disk full')
   await expect(after).rejects.toThrow('Disk full')
-  expect(saved).toEqual([{ data: frame('first'), sequence: 0, timestamp: 0, type: 'frame' }])
-  expect(loadContent(recorder.export()).seek(0).frame.styles).toEqual(['body {}'])
+  expect(saved).toStrictEqual([{ data: frame('first'), sequence: 0, timestamp: 0, type: 'frame' }])
+  expect(loadContent(recorder.export()).seek(0).frame.styles).toStrictEqual(['body {}'])
 })
